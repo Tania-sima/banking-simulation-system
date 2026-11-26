@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowDownLeft, ArrowUpRight, Inbox, Trash2 } from 'lucide-react';
+import formatCurrency from '../Utilities/formatCurrency';
 
 export default function TransactionTable({ transactions, onDeleteTransaction }) {
   return (
@@ -60,7 +61,7 @@ export default function TransactionTable({ transactions, onDeleteTransaction }) 
                     <td className="py-3.5 px-4 text-slate-500 font-mono text-[10.5px] whitespace-nowrap">{item.ref}</td>
                     <td className="py-3.5 px-4 text-slate-400 whitespace-nowrap text-[11px]">{item.date}</td>
                     <td className="py-3.5 px-4 font-bold text-slate-900 whitespace-nowrap text-right">
-                      {isIncome ? '+' : '-'} BDT {Number(item.amount).toLocaleString('en-IN')}
+                     {isIncome ? '+' : '-'} {formatCurrency(Number(item.amount))}
                     </td>
                     <td className="py-3.5 px-4 text-center whitespace-nowrap">
                       <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full ${isIncome ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}`}>

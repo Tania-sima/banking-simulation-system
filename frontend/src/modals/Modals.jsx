@@ -1,7 +1,11 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { X, Building2, Wallet } from 'lucide-react';
+import formatCurrency from '../Utilities/formatCurrency';
 
-export default function Modals({ 
+export default function Modals(
+
+  
+  { 
   activeModal, 
   setActiveModal, 
   profileModalOpen, 
@@ -17,7 +21,29 @@ export default function Modals({
   onExecuteTransaction, 
   onAddReminder,
   onSaveProfile 
+
+  
 }) {
+        const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
+
+  const handleTransactionSubmit = async (e) => {
+    e.preventDefault();
+
+    // Prevent duplicate submissions
+    if (submitLockRef.current) return;
+
+    submitLockRef.current = true;
+    setIsSubmitting(true);
+
+    try {
+      await onExecuteTransaction(e);
+    } finally {
+      submitLockRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <>
       {/* USER PROFILE MODAL */}
@@ -167,7 +193,7 @@ export default function Modals({
     </div>
   </form>
 ) : (
-              <form onSubmit={onExecuteTransaction} className="space-y-4">
+              <form onSubmit={handleTransactionSubmit} autoComplete='off' className="space-y-4">
                 {/* 1. SEND MONEY: 4 Channels */}
                 {activeModal === 'send' && (
                   <div>
@@ -260,8 +286,8 @@ export default function Modals({
                           onChange={(e) => setFormInput({ ...formInput, billSource: e.target.value })}
                           className="w-full mt-1 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-[#028090] bg-white"
                         >
-                          <option value="Bank Account">Bank Account (Rp {bankBalance.toLocaleString('id-ID')})</option>
-                          <option value="Virtual Wallet">Virtual Wallet (Rp {walletBalance.toLocaleString('id-ID')})</option>
+                          <option value="Bank Account">Bank Account ({formatCurrency(bankBalance)})</option>
+                          <option value="Virtual Wallet">Virtual Wallet ({formatCurrency(walletBalance)})</option>
                         </select>
                       </div>
                     </div>
@@ -301,7 +327,9 @@ export default function Modals({
                 <div>
                   <label className="text-xs font-bold text-slate-600">Amount (BDT)</label>
                   <input 
-                    type="number" 
+                    type="number"
+                    name='transferAmount'
+                    autoComplete='off' 
                     required 
                     placeholder="Enter amount" 
                     value={formInput.amount}
@@ -312,23 +340,29 @@ export default function Modals({
 
                 <div>
                   <label className="text-xs font-bold text-slate-600">Security PIN</label>
-                  <input 
-                    type="password" 
-                    maxLength={4} 
-                    required 
-                    placeholder="••••" 
-                    value={formInput.pin}
-                    onChange={(e) => setFormInput({ ...formInput, pin: e.target.value })}
-                    className="w-full mt-1 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-[#028090] font-mono tracking-widest text-center text-base" 
-                  />
+                <input
+                  type="password"
+                  name="transactionPin"
+                  id="transactionPin"
+                  maxLength={4}
+                  autoComplete="new-password"
+                  required
+                  placeholder="••••"
+                  value={formInput.pin}
+                  onChange={(e) =>
+                    setFormInput({ ...formInput, pin: e.target.value.replace(/\D/g, '') })
+                  }
+                  className="w-full mt-1 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-[#028090] font-mono tracking-widest text-center text-base"
+                />
                 </div>
 
                 <div className="flex space-x-2.5 pt-2">
                   <button type="button" onClick={() => setActiveModal(null)} className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer">
                     Cancel
                   </button>
-                  <button type="submit" className="flex-1 bg-[#028090] hover:bg-[#0077B6] text-white py-2.5 rounded-xl text-xs font-semibold shadow-xs transition cursor-pointer">
-                    Confirm & Execute
+
+                  <button type="submit" disabled={isSubmitting} className="flex-1 bg-[#028090] hover:bg-[#0077B6] text-white py-2.5 rounded-xl text-xs font-semibold shadow-xs transition cursor-pointer">
+                   {isSubmitting ? 'Processing...' : 'Confirm & Execute'}
                   </button>
                 </div>
               </form>

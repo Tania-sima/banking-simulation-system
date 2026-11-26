@@ -1,5 +1,8 @@
-import React, { useState } from 'react';
-import { Search, Receipt, Bell, Menu, X, ArrowRight } from 'lucide-react';
+import React, { useContext, useState } from 'react';
+import { Search, Receipt, Bell, Menu, X, ArrowRight, LogOut } from 'lucide-react';
+import { AuthContext } from '../context/AuthProvider';
+import { useNavigate } from 'react-router';
+import Swal from 'sweetalert2';
 
 export const UnityPayLogo = ({ showTagline = true, iconSize = 34, textSize = "text-xl" }) => (
   <div className="flex items-center space-x-2.5 select-none">
@@ -59,6 +62,36 @@ export default function Navbar({
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
+  const {logoutUser} = useContext(AuthContext);
+  const navigate = useNavigate();
+
+  // logout
+  const handleLogout = async () =>{
+    try{
+      await logoutUser();
+
+      await Swal.fire({
+            icon: "success",
+            title: "Logged Out!",
+            text: "You have successfully logged out of UnityPay.",
+            confirmButtonColor: "#028090",
+            timer: 1800,
+            timerProgressBar: true
+        });
+
+      navigate('/login', {replace: true});
+    }
+    catch(err){
+      console.log('logout:', err);
+
+      Swal.fire({
+            icon: "error",
+            title: "Logout Failed!",
+            text: "Something went wrong. Please try again.",
+            confirmButtonColor: "#028090"
+        });
+    }
+  } 
 
   // Live filter for search
   const filteredBeneficiaries = searchQuery.trim() === '' ? [] : beneficiaries.filter(b => 
@@ -217,6 +250,14 @@ export default function Navbar({
             <span>{userInitials}</span>
           )}
         </div>
+        {/* logout btn */}
+        <button
+    onClick={handleLogout}
+    title="Logout"
+    className="w-8 h-8 rounded-full bg-rose-50 text-rose-500 hover:bg-rose-100 hover:text-rose-600 flex items-center justify-center transition cursor-pointer"
+>
+    <LogOut className="w-4 h-4" />
+</button>
       </div>
     </header>
   );

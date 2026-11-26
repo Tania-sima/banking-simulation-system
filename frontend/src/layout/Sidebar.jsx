@@ -1,12 +1,17 @@
+
 import React from 'react';
+import { useNavigate, useLocation } from 'react-router';
 import { LayoutDashboard, ArrowRightLeft, PiggyBank, Settings } from 'lucide-react';
 
-export default function Sidebar({ activeTab, setActiveTab, mobileMenuOpen, setMobileMenuOpen }) {
+export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const navItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'transaction', label: 'Transaction', icon: ArrowRightLeft },
-    { id: 'deposit', label: 'Deposit', icon: PiggyBank },
-    { id: 'settings', label: 'Setting', icon: Settings },
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, path: '/' },
+    { id: 'transaction', label: 'Transaction', icon: ArrowRightLeft, path: '/transactions' },
+    { id: 'deposit', label: 'Deposit', icon: PiggyBank, path: '/deposits' },
+    { id: 'settings', label: 'Setting', icon: Settings, path: '/settings' },
   ];
 
   return (
@@ -14,11 +19,15 @@ export default function Sidebar({ activeTab, setActiveTab, mobileMenuOpen, setMo
       <nav className="flex flex-col space-y-1.5 px-3 w-full">
         {navItems.map(item => {
           const Icon = item.icon;
-          const isActive = activeTab === item.id;
+          const isActive = location.pathname === item.path;
+
           return (
             <button
               key={item.id}
-              onClick={() => { setActiveTab(item.id); setMobileMenuOpen(false); }}
+              onClick={() => {
+                navigate(item.path);
+                setMobileMenuOpen(false);
+              }}
               className={`flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
                 isActive ? 'bg-[#028090]/10 text-[#028090] font-bold' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
               }`}

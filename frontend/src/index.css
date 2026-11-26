@@ -1,1 +1,11 @@
 @import "tailwindcss";
+@plugin "daisyui";
+
+
+
+
+
+
+.otp span {
+    border-color: #028090;
+}
