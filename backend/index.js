@@ -89,8 +89,10 @@ async function connectToMongoDB() {
      const walletsCollection = database.collection('wallets');
      const transactionsCollection = database.collection('transactions');
      const  depositsCollection = database.collection('deposits');
+     const installmentsCollection = database.collection('installments');
      const beneficiariesCollection = database.collection('beneficiaries');
      const remindersCollection = database.collection('reminders');
+     const adminNotificationReadsCollection = database.collection('adminNotificationReads');
 
      // Admin Authorization Middleware
     const verifyAdmin = async (req, res, next) => {
@@ -500,8 +502,7 @@ async function connectToMongoDB() {
 
 
 // Admin: Get All Registered Users
-app.get(
-    '/admin/users',
+app.get('/admin/users',
     verifyFirebaseToken,
     verifyAdmin,
     async (req, res) => {
@@ -546,8 +547,7 @@ app.get(
 
 
 // Admin: Update User Status
-    app.patch(
-        '/admin/users/:id/status',
+    app.patch('/admin/users/:id/status',
         verifyFirebaseToken,
         verifyAdmin,
         async (req, res) => {
@@ -607,8 +607,7 @@ app.get(
 
     // Admin: Create Bank Account
 
-     app.post(
-        '/admin/accounts',
+     app.post('/admin/accounts',
     verifyFirebaseToken,
     verifyAdmin,
     async (req, res) => {
@@ -714,8 +713,7 @@ app.get(
 
     // Admin: Update Account Status
 
-     app.patch(
-        '/admin/accounts/:id/status',
+     app.patch('/admin/accounts/:id/status',
             verifyFirebaseToken,
             verifyAdmin,
             async (req, res) => {
@@ -769,8 +767,7 @@ app.get(
 
 
     // Admin: Get All Bank Accounts
-    app.get(
-    '/admin/accounts',
+    app.get('/admin/accounts',
     verifyFirebaseToken,
     verifyAdmin,
     async (req, res) => {
@@ -795,6 +792,35 @@ app.get(
         }
     }
     );
+
+
+    // Admin: Get All Transactions
+    app.get( '/admin/transactions',
+        verifyFirebaseToken,
+        verifyAdmin,
+        async (req, res) => {
+            try {
+                const transactions = await transactionsCollection
+                    .find({})
+                    .sort({ createdAt: -1 })
+                    .toArray();
+
+                res.status(200).send({
+                    message: "Transactions fetched successfully",
+                    totalTransactions: transactions.length,
+                    transactions
+                });
+
+            } catch (error) {
+                console.error("Fetch Transactions Error:", error);
+
+                res.status(500).send({
+                    message: "Failed to fetch transactions"
+                });
+            }
+        }
+    );
+
 
 
 
@@ -2071,7 +2097,20 @@ app.get(
                         : transaction.senderName;
                     break;
 
-                default:
+                    case "deposit":
+                    category = `${transaction.planType || "Term"} Deposit`;
+                    source = transaction.debitSource || "Bank Account";
+                    name = "UnityPay Deposit";
+                    break;
+
+                    case 'profit_credit':
+                    category = 'Deposit Profit';
+                    source = transaction.debitSource || 'Bank Account';
+                    name = 'UnityPay Deposit';
+                    break;
+
+
+                    default:
                     category = transaction.type || "Transfer";
                     name = isSender
                         ? transaction.receiverName
@@ -2122,6 +2161,1263 @@ app.get(
         });
     }
 });
+
+
+
+// CREATE FDR / DPS DEPOSIT REQUEST
+
+
+   app.post('/deposits', verifyFirebaseToken, async (req, res) => {
+     try {
+      const firebaseUid = req.user.uid;
+
+     const {
+       planType,
+      amount,
+      months,
+      debitSource
+    } = req.body;
+
+    // 1. Validate input
+    const depositAmount = Number(amount);
+    const duration = Number(months);
+
+    if (!['FDR', 'DPS'].includes(planType)) {
+      return res.status(400).send({
+        message: 'Invalid deposit plan type.'
+      });
+    }
+
+    if (!Number.isFinite(depositAmount) || depositAmount <= 0) {
+      return res.status(400).send({
+        message: 'Please enter a valid deposit amount.'
+      });
+    }
+
+    if (!Number.isInteger(duration) || duration <= 0) {
+      return res.status(400).send({
+        message: 'Please select a valid duration.'
+      });
+    }
+
+    if (!['Bank Account', 'Wallet'].includes(debitSource)) {
+      return res.status(400).send({
+        message: 'Invalid debit source.'
+      });
+    }
+
+    // 2. Set fixed simulation profit rate
+    const profitRate = planType === 'FDR' ? 7 : 6;
+
+    // 3. Find customer
+    const user = await usersCollection.findOne({
+      firebaseUid,
+      role: 'user',
+      status: 'active'
+    });
+
+    const wallet = await walletsCollection.findOne({
+      userId: firebaseUid,
+      status: 'active'
+    });
+
+    if (!user && !wallet) {
+      return res.status(404).send({
+        message: 'Customer account not found.'
+      });
+    }
+
+    // 4. Validate selected account
+    if (debitSource === 'Bank Account') {
+      if (!user || !user.accountId) {
+        return res.status(400).send({
+          message: 'You do not have an active bank account.'
+        });
+      }
+
+      const bankAccount = await accountsCollection.findOne({
+        _id: new ObjectId(user.accountId),
+        status: 'active'
+      });
+
+      if (!bankAccount) {
+        return res.status(400).send({
+          message: 'Bank account is not active.'
+        });
+      }
+    }
+
+    if (debitSource === 'Wallet' && !wallet) {
+      return res.status(400).send({
+        message: 'You do not have an active wallet.'
+      });
+    }
+
+    // 5. Save deposit request
+    const now = new Date();
+
+    const deposit = {
+      userId: firebaseUid,
+      customerName: user?.name || wallet?.name || 'Customer',
+
+      planType,
+      amount: depositAmount,
+      months: duration,
+
+      // Profit information
+      profitRate,
+      profitClaimed: false,
+      totalDeposited: depositAmount,
+      installmentCount: 0,
+
+      debitSource,
+
+      accountId:
+        debitSource === 'Bank Account'
+          ? user.accountId
+          : null,
+
+      walletId:
+        debitSource === 'Wallet'
+          ? firebaseUid
+          : null,
+
+      status: 'pending',
+
+      createdAt: now,
+      updatedAt: now
+    };
+
+    const result = await depositsCollection.insertOne(deposit);
+
+    res.status(201).send({
+      success: true,
+      message: 'Deposit request submitted successfully.',
+      depositId: result.insertedId,
+      deposit: {
+        ...deposit,
+        _id: result.insertedId
+      }
+    });
+
+  } catch (error) {
+    console.error('Create Deposit Error:', error);
+
+    res.status(500).send({
+      message: 'Failed to submit deposit request.'
+    });
+  }
+});
+
+
+
+    // GET CUSTOMER DEPOSIT HISTORY
+
+    app.get('/deposits', verifyFirebaseToken, async (req, res) => {
+    try {
+        const firebaseUid = req.user.uid;
+
+        const deposits = await depositsCollection
+        .find({ userId: firebaseUid })
+        .sort({ createdAt: -1 })
+        .toArray();
+
+    res.status(200).send({
+      success: true,
+      totalDeposits: deposits.length,
+      deposits
+    });
+
+  } catch (error) {
+    console.error('Get Deposit History Error:', error);
+
+    res.status(500).send({
+      message: 'Failed to fetch deposit history.'
+    });
+  }
+});
+
+   //DPS Installment API
+    app.post('/deposits/:id/installments', verifyFirebaseToken, async (req, res) => {
+     const session = client.startSession();
+
+        try {
+        const firebaseUid = req.user.uid;
+        const { id } = req.params;
+        const installmentAmount = Number(req.body.amount);
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).send({
+        message: 'Invalid deposit plan ID.'
+      });
+    }
+
+    if (!Number.isFinite(installmentAmount) || installmentAmount <= 0) {
+      return res.status(400).send({
+        message: 'Please enter a valid installment amount.'
+      });
+    }
+
+    let resultData;
+
+    await session.withTransaction(async () => {
+      const deposit = await depositsCollection.findOne(
+        {
+          _id: new ObjectId(id),
+          userId: firebaseUid,
+          planType: 'DPS',
+          status: 'approved'
+        },
+        { session }
+      );
+
+      if (!deposit) {
+        throw new Error('Approved DPS plan not found.');
+      }
+
+      const now = new Date();
+
+            if (deposit.maturityDate &&
+        now >= new Date(deposit.maturityDate)
+        ) {
+        throw new Error(
+            'DPS plan has matured. Installment payment is closed.'
+        );
+        }
+
+        if (deposit.profitClaimed) {
+        throw new Error(
+            'Profit has already been claimed. Installment payment is closed.'
+        );
+        }
+
+      if (deposit.debitSource === 'Bank Account') {
+        const debitResult = await accountsCollection.updateOne(
+          {
+            _id: new ObjectId(deposit.accountId),
+            linkedUserId: firebaseUid,
+            status: 'active',
+            balance: { $gte: installmentAmount }
+          },
+          {
+            $inc: { balance: -installmentAmount },
+            $set: { updatedAt: now }
+          },
+          { session }
+        );
+
+        if (debitResult.modifiedCount !== 1) {
+          throw new Error('Insufficient bank account balance or inactive account.');
+        }
+      } else if (deposit.debitSource === 'Wallet') {
+        const debitResult = await walletsCollection.updateOne(
+          {
+            userId: firebaseUid,
+            status: 'active',
+            balance: { $gte: installmentAmount }
+          },
+          {
+            $inc: { balance: -installmentAmount },
+            $set: { updatedAt: now }
+          },
+          { session }
+        );
+
+        if (debitResult.modifiedCount !== 1) {
+          throw new Error('Insufficient wallet balance or inactive wallet.');
+        }
+      } else {
+        throw new Error('Invalid deposit debit source.');
+      }
+
+      const installment = {
+        depositId: deposit._id,
+        userId: firebaseUid,
+        customerName: deposit.customerName,
+        planType: 'DPS',
+        amount: installmentAmount,
+        debitSource: deposit.debitSource,
+        status: 'completed',
+        createdAt: now
+      };
+
+      const installmentResult = await installmentsCollection.insertOne(
+        installment,
+        { session }
+      );
+
+      // Update total deposited amount in the DPS plan
+        await depositsCollection.updateOne(
+        { _id: deposit._id, userId: firebaseUid },
+        {
+            $set: {
+            totalDeposited:
+                Number(deposit.totalDeposited ?? deposit.amount) +
+                installmentAmount,
+            updatedAt: now,
+            },
+            $inc: {
+            installmentCount: 1,
+            },
+        },
+        { session }
+        );
+
+      const transferId = randomBytes(12).toString('hex');
+
+      await transactionsCollection.insertOne(
+        {
+          transferId,
+          senderUserId: firebaseUid,
+          senderName: deposit.customerName,
+          receiverName: 'UnityPay DPS',
+          senderAccountId:
+            deposit.debitSource === 'Bank Account'
+              ? new ObjectId(deposit.accountId)
+              : null,
+          senderWalletId:
+            deposit.debitSource === 'Wallet'
+              ? firebaseUid
+              : null,
+          type: 'deposit',
+          planType: 'DPS',
+          debitSource: deposit.debitSource,
+          amount: installmentAmount,
+          description: 'DPS installment payment',
+          status: 'completed',
+          createdAt: now,
+          updatedAt: now
+        },
+        { session }
+      );
+
+      resultData = {
+        installmentId: installmentResult.insertedId,
+        amount: installmentAmount
+      };
+    });
+
+    res.status(201).send({
+      success: true,
+      message: 'DPS installment paid successfully.',
+      installment: resultData
+    });
+
+  } catch (error) {
+    console.error('DPS Installment Error:', error);
+
+    res.status(400).send({
+      message: error.message || 'Failed to pay DPS installment.'
+    });
+
+  } finally {
+    await session.endSession();
+  }
+});
+
+
+     //DPS Installment History API
+
+    app.get('/deposits/:id/installments', verifyFirebaseToken, async (req, res) => {
+        try {
+            const firebaseUid = req.user.uid;
+            const { id } = req.params;
+
+            if (!ObjectId.isValid(id)) {
+            return res.status(400).send({
+                message: 'Invalid DPS plan ID.'
+            });
+            }
+
+    const deposit = await depositsCollection.findOne({
+      _id: new ObjectId(id),
+      userId: firebaseUid,
+      planType: 'DPS'
+    });
+
+    if (!deposit) {
+      return res.status(404).send({
+        message: 'DPS plan not found.'
+      });
+    }
+
+    const installments = await installmentsCollection
+      .find({
+        depositId: deposit._id,
+        userId: firebaseUid
+      })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.send({
+      success: true,
+      installments
+    });
+
+  } catch (error) {
+    console.error('Fetch Installments Error:', error);
+
+    res.status(500).send({
+      message: 'Failed to fetch installment history.'
+    });
+  }
+}); 
+
+    //DPS Profit Claim
+    
+
+
+app.post('/deposits/:id/claim-profit', verifyFirebaseToken, async (req, res) => {
+  const { id } = req.params;
+  const firebaseUid = req.user.uid;
+
+  if (!ObjectId.isValid(id)) {
+    return res.status(400).send({
+      message: 'Invalid deposit ID.'
+    });
+  }
+
+  const session = client.startSession();
+
+  try {
+    let resultData = null;
+    let errorMessage = 'Profit claim failed.';
+
+    await session.withTransaction(async () => {
+      // 1. Find approved deposit
+      const deposit = await depositsCollection.findOne(
+        {
+          _id: new ObjectId(id),
+          userId: firebaseUid,
+          status: 'approved',
+          profitClaimed: { $ne: true }
+        },
+        { session }
+      );
+
+      if (!deposit) {
+        errorMessage =
+          'Deposit not found or profit has already been claimed.';
+        throw new Error(errorMessage);
+      }
+
+      // 2. Validate deposit information
+      const now = new Date();
+
+      const approvedDate = new Date(deposit.approvedAt);
+      const maturityDate = new Date(deposit.maturityDate);
+      const depositAmount = Number(deposit.amount);
+
+      if (
+        !deposit.approvedAt ||
+        Number.isNaN(approvedDate.getTime()) ||
+        !deposit.maturityDate ||
+        Number.isNaN(maturityDate.getTime()) ||
+        !Number.isFinite(depositAmount) ||
+        depositAmount <= 0
+      ) {
+        errorMessage =
+          'Invalid deposit information. Please check approvedAt, maturityDate and amount.';
+        throw new Error(errorMessage);
+      }
+
+      // 3. Check maturity
+      if (now < maturityDate) {
+        errorMessage = 'Your deposit has not matured yet.';
+        throw new Error(errorMessage);
+      }
+
+      if (maturityDate <= approvedDate) {
+        errorMessage =
+          'Invalid deposit duration. Maturity date must be after approval date.';
+        throw new Error(errorMessage);
+      }
+
+      // 4. Get profit rate
+      const profitRate =
+        Number(deposit.profitRate) ||
+        (deposit.planType === 'FDR' ? 7 : 6);
+
+      if (!Number.isFinite(profitRate) || profitRate <= 0) {
+        errorMessage = 'Invalid deposit profit rate.';
+        throw new Error(errorMessage);
+      }
+
+      let profitAmount = 0;
+
+      const yearInMs = 365 * 24 * 60 * 60 * 1000;
+
+      // 5. Calculate FDR profit
+      if (deposit.planType === 'FDR') {
+        const investmentDuration =
+          maturityDate.getTime() - approvedDate.getTime();
+
+        profitAmount =
+          depositAmount *
+          (profitRate / 100) *
+          (investmentDuration / yearInMs);
+      }
+
+      // 6. Calculate DPS profit
+      else if (deposit.planType === 'DPS') {
+        // Initial DPS deposit
+        const initialDuration =
+          maturityDate.getTime() - approvedDate.getTime();
+
+        profitAmount +=
+          depositAmount *
+          (profitRate / 100) *
+          (initialDuration / yearInMs);
+
+        // Additional installments
+        const installments = await installmentsCollection
+          .find(
+            {
+              depositId: deposit._id,
+              userId: firebaseUid,
+              status: 'completed'
+            },
+            { session }
+          )
+          .toArray();
+
+        for (const installment of installments) {
+          const installmentAmount = Number(installment.amount);
+          const installmentDate = new Date(installment.createdAt);
+
+          if (
+            !Number.isFinite(installmentAmount) ||
+            installmentAmount <= 0 ||
+            Number.isNaN(installmentDate.getTime())
+          ) {
+            errorMessage =
+              'Invalid DPS installment information.';
+            throw new Error(errorMessage);
+          }
+
+          if (installmentDate > maturityDate) {
+            errorMessage =
+              'An installment has a date after the maturity date.';
+            throw new Error(errorMessage);
+          }
+
+          const remainingDuration =
+            maturityDate.getTime() - installmentDate.getTime();
+
+          profitAmount +=
+            installmentAmount *
+            (profitRate / 100) *
+            (remainingDuration / yearInMs);
+        }
+      } else {
+        errorMessage = 'Invalid deposit plan type.';
+        throw new Error(errorMessage);
+      }
+
+      // 7. Final profit validation
+      if (!Number.isFinite(profitAmount) || profitAmount <= 0) {
+        errorMessage =
+          'Invalid profit calculation. Please check deposit amount and dates.';
+        throw new Error(errorMessage);
+      }
+
+      profitAmount = Number(profitAmount.toFixed(2));
+
+      if (profitAmount <= 0) {
+        errorMessage = 'Calculated profit is too small to claim.';
+        throw new Error(errorMessage);
+      }
+
+      // 8. Credit profit to original debit source
+      let creditResult;
+
+      if (deposit.debitSource === 'Bank Account') {
+        if (
+          !deposit.accountId ||
+          !ObjectId.isValid(String(deposit.accountId))
+        ) {
+          errorMessage = 'Invalid bank account information.';
+          throw new Error(errorMessage);
+        }
+
+        creditResult = await accountsCollection.updateOne(
+          {
+            _id: new ObjectId(deposit.accountId),
+            linkedUserId: firebaseUid,
+            status: 'active'
+          },
+          {
+            $inc: { balance: profitAmount },
+            $set: { updatedAt: now }
+          },
+          { session }
+        );
+
+      } else if (deposit.debitSource === 'Wallet') {
+        creditResult = await walletsCollection.updateOne(
+          {
+            userId: firebaseUid,
+            status: 'active'
+          },
+          {
+            $inc: { balance: profitAmount },
+            $set: { updatedAt: now }
+          },
+          { session }
+        );
+
+      } else {
+        errorMessage = 'Invalid deposit debit source.';
+        throw new Error(errorMessage);
+      }
+
+      if (creditResult.modifiedCount !== 1) {
+        errorMessage = 'Unable to credit profit to your account.';
+        throw new Error(errorMessage);
+      }
+
+      // 9. Mark profit as claimed
+      const claimResult = await depositsCollection.updateOne(
+        {
+          _id: deposit._id,
+          userId: firebaseUid,
+          profitClaimed: { $ne: true },
+          status: 'approved'
+        },
+        {
+          $set: {
+            profitClaimed: true,
+            profitClaimedAt: now,
+            profitAmount,
+            updatedAt: now
+          }
+        },
+        { session }
+      );
+
+      if (claimResult.modifiedCount !== 1) {
+        errorMessage = 'Profit has already been claimed.';
+        throw new Error(errorMessage);
+      }
+
+      // 10. Create profit transaction history
+      const transactionData = {
+        transferId: randomBytes(12).toString('hex'),
+
+        senderName: 'UnityPay Deposit',
+        receiverName: deposit.customerName,
+
+        senderAccountId: null,
+        senderWalletId: null,
+
+        receiverAccountId:
+          deposit.debitSource === 'Bank Account'
+            ? new ObjectId(deposit.accountId)
+            : null,
+
+        receiverWalletUserId:
+          deposit.debitSource === 'Wallet'
+            ? firebaseUid
+            : null,
+
+        type: 'profit_credit',
+        planType: deposit.planType,
+        debitSource: deposit.debitSource,
+
+        amount: profitAmount,
+
+        description: `${deposit.planType} deposit profit credited`,
+
+        status: 'completed',
+
+        createdAt: now,
+        updatedAt: now
+      };
+
+      await transactionsCollection.insertOne(
+        transactionData,
+        { session }
+      );
+
+      resultData = {
+        profitAmount,
+        profitRate,
+        debitSource: deposit.debitSource,
+        planType: deposit.planType
+      };
+    });
+
+    return res.status(200).send({
+      success: true,
+      message: 'Profit claimed successfully.',
+      ...resultData
+    });
+
+  } catch (error) {
+    console.error('Profit Claim Error:', error);
+
+    return res.status(400).send({
+      message: error.message || 'Failed to claim profit.'
+    });
+
+  } finally {
+    await session.endSession();
+  }
+});
+
+
+ 
+
+    // ADMIN - GET ALL DEPOSIT REQUESTS
+
+    app.get('/admin/deposits', verifyFirebaseToken, verifyAdmin, async (req, res) => {
+    try {
+        const deposits = await depositsCollection
+        .find({})
+        .sort({ createdAt: -1 })
+        .toArray();
+
+        res.status(200).send({
+      success: true,
+      totalDeposits: deposits.length,
+      deposits
+    });
+
+  } catch (error) {
+    console.error('Admin Get Deposits Error:', error);
+
+    res.status(500).send({
+      message: 'Failed to fetch deposit records.'
+    });
+  }
+});
+
+      // ADMIN - APPROVE DEPOSIT REQUEST
+    
+
+  app.patch('/admin/deposits/:id/approve',
+  verifyFirebaseToken,
+  verifyAdmin,
+  async (req, res) => {
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).send({
+        message: 'Invalid deposit ID.'
+      });
+    }
+
+    const session = client.startSession();
+
+    try {
+      let errorMessage = 'Deposit approval failed.';
+
+      await session.withTransaction(async () => {
+
+        // 1. Find pending deposit request
+        const deposit = await depositsCollection.findOne(
+          {
+            _id: new ObjectId(id),
+            status: 'pending'
+          },
+          { session }
+        );
+
+        if (!deposit) {
+          errorMessage = 'Pending deposit request not found.';
+          throw new Error(errorMessage);
+        }
+
+        // 2. Deduct balance from selected source
+        let balanceUpdate;
+
+        if (deposit.debitSource === 'Bank Account') {
+
+          if (
+            !deposit.accountId ||
+            !ObjectId.isValid(String(deposit.accountId))
+          ) {
+            errorMessage = 'Invalid bank account information.';
+            throw new Error(errorMessage);
+          }
+
+          balanceUpdate = await accountsCollection.updateOne(
+            {
+              _id: new ObjectId(deposit.accountId),
+              linkedUserId: deposit.userId,
+              status: 'active',
+              balance: { $gte: deposit.amount }
+            },
+            {
+              $inc: {
+                balance: -deposit.amount
+              },
+              $set: {
+                updatedAt: new Date()
+              }
+            },
+            { session }
+          );
+
+        } else if (deposit.debitSource === 'Wallet') {
+
+          balanceUpdate = await walletsCollection.updateOne(
+            {
+              userId: deposit.userId,
+              status: 'active',
+              balance: { $gte: deposit.amount }
+            },
+            {
+              $inc: {
+                balance: -deposit.amount
+              },
+              $set: {
+                updatedAt: new Date()
+              }
+            },
+            { session }
+          );
+
+        } else {
+          errorMessage = 'Invalid deposit debit source.';
+          throw new Error(errorMessage);
+        }
+
+        if (balanceUpdate.modifiedCount !== 1) {
+          errorMessage = 'Insufficient balance or account is inactive.';
+          throw new Error(errorMessage);
+        }
+
+        // 3. Calculate maturity date and profit rate
+        const now = new Date();
+
+        const maturityDate = new Date(now);
+
+        maturityDate.setMonth(
+          maturityDate.getMonth() + Number(deposit.months)
+        );
+
+        const profitRate =
+          deposit.profitRate ??
+          (deposit.planType === 'FDR' ? 7 : 6);
+
+        // 4. Update deposit status and plan information
+        const updateResult = await depositsCollection.updateOne(
+          {
+            _id: deposit._id,
+            status: 'pending'
+          },
+          {
+            $set: {
+              status: 'approved',
+
+              approvedBy: req.user.uid,
+              approvedAt: now,
+
+              maturityDate,
+              profitRate,
+
+              totalDeposited: Number(deposit.amount),
+
+              installmentCount:
+                deposit.planType === 'DPS' ? 1 : 0,
+
+              profitClaimed: false,
+              profitClaimedAt: null,
+
+              updatedAt: now
+            }
+          },
+          { session }
+        );
+
+        if (updateResult.modifiedCount !== 1) {
+          errorMessage = 'Deposit approval failed.';
+          throw new Error(errorMessage);
+        }
+
+        // 5. Create deposit transaction history record
+        const transferId = randomBytes(12).toString('hex');
+
+        const transactionData = {
+          transferId,
+
+          senderUserId: deposit.userId,
+          senderName: deposit.customerName,
+
+          receiverName: 'UnityPay Deposit',
+
+          senderAccountId:
+            deposit.debitSource === 'Bank Account'
+              ? new ObjectId(deposit.accountId)
+              : null,
+
+          senderWalletId:
+            deposit.debitSource === 'Wallet'
+              ? deposit.walletId
+              : null,
+
+          type: 'deposit',
+          planType: deposit.planType,
+          debitSource: deposit.debitSource,
+
+          amount: deposit.amount,
+
+          description: `${deposit.planType} deposit approved`,
+
+          status: 'completed',
+
+          createdAt: now,
+          updatedAt: now
+        };
+
+        await transactionsCollection.insertOne(
+          transactionData,
+          { session }
+        );
+
+      });
+
+      return res.status(200).send({
+        success: true,
+        message:
+          'Deposit approved successfully. Balance deducted and transaction history updated.'
+      });
+
+    } catch (error) {
+      console.error('Deposit Approval Error:', error);
+
+      return res.status(400).send({
+        message: error.message || 'Failed to approve deposit.'
+      });
+
+    } finally {
+      await session.endSession();
+    }
+  }
+);
+
+
+
+     // ADMIN - REJECT DEPOSIT REQUEST
+
+        app.patch('/admin/deposits/:id/reject',
+        verifyFirebaseToken,verifyAdmin,
+        async (req, res) => {
+  
+            try {
+            const { id } = req.params;
+            // 1. Validate deposit ID
+            if (!ObjectId.isValid(id)) {
+                return res.status(400).send({
+                message: 'Invalid deposit ID.'
+                });
+            }
+
+      // 2. Reject only pending deposit
+      const result = await depositsCollection.updateOne(
+        {
+          _id: new ObjectId(id),
+          status: 'pending'
+        },
+        {
+          $set: {
+            status: 'rejected',
+            rejectedBy: req.user.uid,
+            rejectedAt: new Date(),
+            updatedAt: new Date()
+          }
+        }
+      );
+
+      if (result.modifiedCount !== 1) {
+        return res.status(404).send({
+          message: 'Deposit request not found or already processed.'
+        });
+      }
+
+      res.status(200).send({
+        success: true,
+        message: 'Deposit request rejected successfully.'
+      });
+
+    } catch (error) {
+      console.error('Reject Deposit Error:', error);
+
+      res.status(500).send({
+        message: 'Failed to reject deposit request.'
+      });
+    }
+  }
+);
+
+
+// GET ALL ADMIN NOTIFICATIONS
+
+    app.get(
+        '/admin/notifications',
+        verifyFirebaseToken,
+        verifyAdmin,
+        async (req, res) => {
+            try {
+            const adminUid = req.user.uid;
+            const recentDate = new Date(
+                Date.now() - 30 * 24 * 60 * 60 * 1000
+            );
+
+            // 1. Recent customer registrations
+            const users = await usersCollection
+                .find({
+                    role: 'user',
+                    createdAt: { $gte: recentDate }
+                })
+                .sort({ createdAt: -1 })
+                .limit(50)
+                .toArray();
+
+            // 2. Recent deposit requests
+            const deposits = await depositsCollection
+                .find({
+                    createdAt: { $gte: recentDate }
+                })
+                .sort({ createdAt: -1 })
+                .limit(50)
+                .toArray();
+
+            // 3. Recent transactions
+            const transactions = await transactionsCollection
+                .find({
+                    createdAt: { $gte: recentDate }
+                })
+                .sort({ createdAt: -1 })
+                .limit(50)
+                .toArray();
+
+            const notifications = [];
+
+            // Customer registration notifications
+            users.forEach(user => {
+                notifications.push({
+                    eventId: `user:${user._id}`,
+                    type: 'user_registered',
+                    title: 'New Customer Registered',
+                    message: `${user.name || 'A customer'} joined UnityPay.`,
+                    target: '/admin/users',
+                    createdAt: user.createdAt
+                });
+            });
+
+            // Deposit notifications
+            deposits.forEach(deposit => {
+                notifications.push({
+                    eventId: `deposit:new:${deposit._id}`,
+                    type: 'deposit_request',
+                    title: 'New Deposit Request',
+                    message: `${deposit.customerName || 'A customer'} submitted a ${deposit.planType || 'deposit'} request.`,
+                    target: '/admin/deposits',
+                    createdAt: deposit.createdAt
+                });
+
+                if (deposit.status === 'approved' && deposit.approvedAt) {
+                    notifications.push({
+                        eventId: `deposit:approved:${deposit._id}`,
+                        type: 'deposit_approved',
+                        title: 'Deposit Approved',
+                        message: `${deposit.customerName || 'A customer'}'s deposit request was approved.`,
+                        target: '/admin/deposits',
+                        createdAt: deposit.approvedAt
+                    });
+                }
+
+                if (deposit.status === 'rejected' && deposit.rejectedAt) {
+                    notifications.push({
+                        eventId: `deposit:rejected:${deposit._id}`,
+                        type: 'deposit_rejected',
+                        title: 'Deposit Rejected',
+                        message: `${deposit.customerName || 'A customer'}'s deposit request was rejected.`,
+                        target: '/admin/deposits',
+                        createdAt: deposit.rejectedAt
+                    });
+                }
+            });
+
+            // Transaction notifications
+            transactions.forEach(transaction => {
+                notifications.push({
+                    eventId: `transaction:${transaction._id}`,
+                    type: 'transaction',
+                    title: 'New Transaction',
+                    message: transaction.description ||
+                        `${transaction.type || 'A'} transaction completed.`,
+                    target: '/admin/transactions',
+                    createdAt: transaction.createdAt
+                });
+            });
+
+            // Newest notifications first
+            notifications.sort(
+                (a, b) =>
+                    new Date(b.createdAt || 0) -
+                    new Date(a.createdAt || 0)
+            );
+
+            const limitedNotifications = notifications.slice(0, 50);
+
+            // Get read notification IDs for this admin
+            const readRecords = await adminNotificationReadsCollection
+                .find({ adminUid })
+                .toArray();
+
+            const readIds = new Set(
+                readRecords.map(record => record.eventId)
+            );
+
+            const result = limitedNotifications.map(notification => ({
+                ...notification,
+                isRead: readIds.has(notification.eventId)
+            }));
+
+            const unreadCount = result.filter(
+                notification => !notification.isRead
+            ).length;
+
+            res.status(200).send({
+                success: true,
+                notifications: result,
+                unreadCount
+            });
+
+        } catch (error) {
+            console.error('Admin Notifications Error:', error);
+
+            res.status(500).send({
+                message: 'Failed to fetch notifications.'
+            });
+        }
+    }
+);
+
+
+// MARK SINGLE NOTIFICATION AS READ
+app.patch(
+    '/admin/notifications/:eventId/read',
+    verifyFirebaseToken,
+    verifyAdmin,
+    async (req, res) => {
+        try {
+            const { eventId } = req.params;
+            const adminUid = req.user.uid;
+
+            await adminNotificationReadsCollection.updateOne(
+                { eventId, adminUid },
+                {
+                    $setOnInsert: {
+                        eventId,
+                        adminUid,
+                        readAt: new Date()
+                    }
+                },
+                { upsert: true }
+            );
+
+            res.status(200).send({
+                success: true,
+                message: 'Notification marked as read.'
+            });
+
+        } catch (error) {
+            console.error('Mark Notification Read Error:', error);
+
+            res.status(500).send({
+                message: 'Failed to update notification.'
+            });
+        }
+    }
+);
+
+
+// MARK ALL NOTIFICATIONS AS READ
+app.patch(
+    '/admin/notifications/read-all',
+    verifyFirebaseToken,
+    verifyAdmin,
+    async (req, res) => {
+        try {
+            const adminUid = req.user.uid;
+            const recentDate = new Date(
+                Date.now() - 30 * 24 * 60 * 60 * 1000
+            );
+
+            const [users, deposits, transactions] = await Promise.all([
+                usersCollection.find({
+                    role: 'user',
+                    createdAt: { $gte: recentDate }
+                }).toArray(),
+
+                depositsCollection.find({
+                    createdAt: { $gte: recentDate }
+                }).toArray(),
+
+                transactionsCollection.find({
+                    createdAt: { $gte: recentDate }
+                }).toArray()
+            ]);
+
+            const eventIds = [];
+
+            users.forEach(user => {
+                eventIds.push(`user:${user._id}`);
+            });
+
+            deposits.forEach(deposit => {
+                eventIds.push(`deposit:new:${deposit._id}`);
+
+                if (deposit.status === 'approved' && deposit.approvedAt) {
+                    eventIds.push(`deposit:approved:${deposit._id}`);
+                }
+
+                if (deposit.status === 'rejected' && deposit.rejectedAt) {
+                    eventIds.push(`deposit:rejected:${deposit._id}`);
+                }
+            });
+
+            transactions.forEach(transaction => {
+                eventIds.push(`transaction:${transaction._id}`);
+            });
+
+            if (eventIds.length > 0) {
+                await adminNotificationReadsCollection.bulkWrite(
+                    eventIds.map(eventId => ({
+                        updateOne: {
+                            filter: { eventId, adminUid },
+                            update: {
+                                $setOnInsert: {
+                                    eventId,
+                                    adminUid,
+                                    readAt: new Date()
+                                }
+                            },
+                            upsert: true
+                        }
+                    }))
+                );
+            }
+
+            res.status(200).send({
+                success: true,
+                message: 'All notifications marked as read.'
+            });
+
+        } catch (error) {
+            console.error('Mark All Notifications Error:', error);
+
+            res.status(500).send({
+                message: 'Failed to update notifications.'
+            });
+        }
+    }
+);
+
 
 
 
@@ -2386,9 +3682,6 @@ app.get(
     }
 });
   
-
-  
-
 
 
 
