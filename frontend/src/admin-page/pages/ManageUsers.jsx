@@ -14,7 +14,11 @@ import {
 } from "lucide-react";
 
 import api from "../../services/api";
-import Swal from "sweetalert2";
+import {
+  showSuccess,
+  showError,
+  showConfirm,
+} from "../../Utilities/sweetAlert";
 
 const ManageUsers = () => {
   const [users, setUsers] = useState([]);
@@ -38,7 +42,7 @@ const ManageUsers = () => {
 
       setError(
         error.response?.data?.message ||
-        "Failed to load users. Please try again."
+          "Failed to load users. Please try again."
       );
     } finally {
       setLoading(false);
@@ -49,58 +53,45 @@ const ManageUsers = () => {
     fetchUsers();
   }, []);
 
+  // Suspend / Activate User
+  const handleStatusChange = async (userId, currentStatus) => {
+    const newStatus =
+      currentStatus === "active" ? "suspended" : "active";
 
-const handleStatusChange = async (userId, currentStatus) => {
-  const newStatus =
-    currentStatus === "active" ? "suspended" : "active";
-
-  const result = await Swal.fire({
-    title: `Are you sure?`,
-    text: `Do you want to ${newStatus} this user?`,
-    icon: "warning",
-    showCancelButton: true,
-    confirmButtonColor:
-      newStatus === "suspended" ? "#e11d48" : "#059669",
-    cancelButtonColor: "#64748b",
-    confirmButtonText: `Yes, ${newStatus}!`,
-    cancelButtonText: "Cancel",
-    reverseButtons: true,
-  });
-
-  if (!result.isConfirmed) return;
-
-  try {
-    await api.patch(`/admin/users/${userId}/status`, {
-      status: newStatus,
-    });
-
-    setUsers((prevUsers) =>
-      prevUsers.map((user) =>
-        user._id === userId
-          ? { ...user, status: newStatus }
-          : user
-      )
+    const result = await showConfirm(
+      `${newStatus === "suspended" ? "Suspend" : "Activate"} User?`,
+      `Do you want to ${newStatus} this user?`
     );
 
-    Swal.fire({
-      title: "Success!",
-      text: `User ${newStatus} successfully.`,
-      icon: "success",
-      confirmButtonColor: "#028090",
-    });
-  } catch (error) {
-    console.error("Status Update Error:", error);
+    if (!result.isConfirmed) return;
 
-    Swal.fire({
-      title: "Failed!",
-      text:
+    try {
+      await api.patch(`/admin/users/${userId}/status`, {
+        status: newStatus,
+      });
+
+      setUsers((prevUsers) =>
+        prevUsers.map((user) =>
+          user._id === userId
+            ? { ...user, status: newStatus }
+            : user
+        )
+      );
+
+      await showSuccess(
+        "Status Updated!",
+        `User ${newStatus} successfully.`
+      );
+    } catch (error) {
+      console.error("Status Update Error:", error);
+
+      showError(
+        "Update Failed!",
         error.response?.data?.message ||
-        "Failed to update user status.",
-      icon: "error",
-      confirmButtonColor: "#028090",
-    });
-  }
-};
+          "Failed to update user status."
+      );
+    }
+  };
 
   // Search and Filter
   const filteredUsers = useMemo(() => {
@@ -163,7 +154,6 @@ const handleStatusChange = async (userId, currentStatus) => {
 
   return (
     <div className="w-full min-w-0 space-y-6">
-
       {/* Page Heading */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
@@ -207,7 +197,9 @@ const handleStatusChange = async (userId, currentStatus) => {
                   </h2>
                 </div>
 
-                <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${stat.color}`}>
+                <div
+                  className={`w-11 h-11 rounded-xl flex items-center justify-center ${stat.color}`}
+                >
                   <Icon size={22} />
                 </div>
               </div>
@@ -219,7 +211,6 @@ const handleStatusChange = async (userId, currentStatus) => {
       {/* Search and Filter */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
         <div className="flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
-
           <div className="relative flex-1">
             <Search
               size={18}
@@ -236,7 +227,10 @@ const handleStatusChange = async (userId, currentStatus) => {
           </div>
 
           <div className="flex items-center gap-2">
-            <Filter size={17} className="text-slate-500 shrink-0" />
+            <Filter
+              size={17}
+              className="text-slate-500 shrink-0"
+            />
 
             <select
               value={statusFilter}
@@ -265,7 +259,6 @@ const handleStatusChange = async (userId, currentStatus) => {
 
       {/* Users Table */}
       <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-
         <div className="flex items-center justify-between gap-3 p-4 sm:p-5 border-b border-slate-100">
           <div>
             <h2 className="font-bold text-[#0B2545]">
@@ -315,7 +308,6 @@ const handleStatusChange = async (userId, currentStatus) => {
             {/* Desktop Table */}
             <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left min-w-[850px]">
-
                 <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="px-5 py-4">Customer</th>
@@ -326,70 +318,76 @@ const handleStatusChange = async (userId, currentStatus) => {
                   </tr>
                 </thead>
 
-              <tbody className="divide-y divide-slate-100">
-  {filteredUsers.map((user) => {
-    const status = user.status || "active";
+                <tbody className="divide-y divide-slate-100">
+                  {filteredUsers.map((user) => {
+                    const status = user.status || "active";
 
-    return (
-      <tr
-        key={user._id}
-        className="hover:bg-slate-50/70 transition"
-      >
-        <td className="px-5 py-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#0B2545]/10 text-[#0B2545] flex items-center justify-center font-bold">
-              {(user.name || "U").charAt(0).toUpperCase()}
-            </div>
+                    return (
+                      <tr
+                        key={user._id}
+                        className="hover:bg-slate-50/70 transition"
+                      >
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-[#0B2545]/10 text-[#0B2545] flex items-center justify-center font-bold">
+                              {(user.name || "U")
+                                .charAt(0)
+                                .toUpperCase()}
+                            </div>
 
-            <div>
-              <p className="text-sm font-semibold text-[#0B2545]">
-                {user.name}
-              </p>
+                            <div>
+                              <p className="text-sm font-semibold text-[#0B2545]">
+                                {user.name}
+                              </p>
 
-              <p className="text-xs text-slate-400 mt-1">
-                {user.email}
-              </p>
-            </div>
-          </div>
-        </td>
+                              <p className="text-xs text-slate-400 mt-1">
+                                {user.email}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
 
-        <td className="px-5 py-4 text-sm font-medium text-slate-600">
-          {user.accountId || "Not assigned"}
-        </td>
+                        <td className="px-5 py-4 text-sm font-medium text-slate-600">
+                          {user.accountId || "Not assigned"}
+                        </td>
 
-        <td className="px-5 py-4 text-sm text-slate-500">
-          {formatDate(user.createdAt)}
-        </td>
+                        <td className="px-5 py-4 text-sm text-slate-500">
+                          {formatDate(user.createdAt)}
+                        </td>
 
-        <td className="px-5 py-4">
-          <span
-            className={`text-xs font-semibold px-3 py-1.5 rounded-full ${
-              status === "active"
-                ? "bg-emerald-50 text-emerald-600"
-                : "bg-rose-50 text-rose-600"
-            }`}
-          >
-            {status.charAt(0).toUpperCase() + status.slice(1)}
-          </span>
-        </td>
+                        <td className="px-5 py-4">
+                          <span
+                            className={`text-xs font-semibold px-3 py-1.5 rounded-full ${
+                              status === "active"
+                                ? "bg-emerald-50 text-emerald-600"
+                                : "bg-rose-50 text-rose-600"
+                            }`}
+                          >
+                            {status.charAt(0).toUpperCase() +
+                              status.slice(1)}
+                          </span>
+                        </td>
 
-        {/* Action Button */}
-        <td className="px-5 py-4">
-          <button
-            onClick={() => handleStatusChange(user._id, status)}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
-              status === "active"
-                ? "bg-red-50 text-red-600 hover:bg-red-100"
-                : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
-            }`}
-          >
-            {status === "active" ? "Suspend" : "Activate"}
-          </button>
-        </td>
-      </tr>
-    );
-  })}
-</tbody>
+                        <td className="px-5 py-4">
+                          <button
+                            onClick={() =>
+                              handleStatusChange(user._id, status)
+                            }
+                            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                              status === "active"
+                                ? "bg-red-50 text-red-600 hover:bg-red-100"
+                                : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
+                            }`}
+                          >
+                            {status === "active"
+                              ? "Suspend"
+                              : "Activate"}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
               </table>
             </div>
 
@@ -406,7 +404,9 @@ const handleStatusChange = async (userId, currentStatus) => {
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-11 h-11 shrink-0 rounded-xl bg-[#0B2545]/10 text-[#0B2545] flex items-center justify-center font-bold">
-                          {(user.name || "U").charAt(0).toUpperCase()}
+                          {(user.name || "U")
+                            .charAt(0)
+                            .toUpperCase()}
                         </div>
 
                         <div className="min-w-0">
@@ -427,42 +427,50 @@ const handleStatusChange = async (userId, currentStatus) => {
                             : "bg-rose-50 text-rose-600"
                         }`}
                       >
-                        {status.charAt(0).toUpperCase() + status.slice(1)}
+                        {status.charAt(0).toUpperCase() +
+                          status.slice(1)}
                       </span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-500">
                       <p className="flex items-center gap-2 min-w-0">
-                        <Mail size={14} className="shrink-0 text-[#028090]" />
-                        <span className="truncate">{user.email}</span>
+                        <Mail
+                          size={14}
+                          className="shrink-0 text-[#028090]"
+                        />
+                        <span className="truncate">
+                          {user.email}
+                        </span>
                       </p>
 
                       <p className="flex items-center gap-2">
-                        <CalendarDays size={14} className="shrink-0 text-[#028090]" />
+                        <CalendarDays
+                          size={14}
+                          className="shrink-0 text-[#028090]"
+                        />
                         Joined {formatDate(user.createdAt)}
                       </p>
+                    </div>
 
-          </div>
-
-           <div className="w-full">
-             <button
-            onClick={() => handleStatusChange(user._id, status)}
-            className={`w-full  rounded-xl px-4 py-3 text-sm font-semibold  ${
-            status === "active"
-                ? "bg-rose-50 text-rose-600 hover:bg-rose-100"
-                : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
-            }`}
-            >
-            {status === "active" ? "Suspend User" : "Activate User"}
-            </button>
-            </div>  
+                    <div className="w-full">
+                      <button
+                        onClick={() =>
+                          handleStatusChange(user._id, status)
+                        }
+                        className={`w-full rounded-xl px-4 py-3 text-sm font-semibold transition ${
+                          status === "active"
+                            ? "bg-rose-50 text-rose-600 hover:bg-rose-100"
+                            : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
+                        }`}
+                      >
+                        {status === "active"
+                          ? "Suspend User"
+                          : "Activate User"}
+                      </button>
+                    </div>
                   </div>
-
-                  
                 );
               })}
-
-              
             </div>
 
             {/* Empty State */}

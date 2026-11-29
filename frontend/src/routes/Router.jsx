@@ -14,6 +14,8 @@ import AdminDashboard from '../admin-page/pages/AdminDashboard';
 import ManageUsers from '../admin-page/pages/ManageUsers';
 import ManageAccounts from '../admin-page/pages/ManageAccounts';
 import WalletRegister from '../pages/WalletRegister/WalletRegister';
+import ManageTransactions from '../admin-page/pages/ManageTransactions';
+import DepositRecords from '../admin-page/pages/DepositRecords';
 
 
 const router = createBrowserRouter([
@@ -69,6 +71,14 @@ const router = createBrowserRouter([
           {
             path:'accounts',
             element:<ManageAccounts></ManageAccounts>
+          },
+          {
+            path:'transactions',
+            element:<ManageTransactions></ManageTransactions>
+          },
+          {
+            path:'deposits',
+            element:<DepositRecords></DepositRecords>
           }
         ]
       },

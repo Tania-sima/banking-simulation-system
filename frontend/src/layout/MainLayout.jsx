@@ -141,6 +141,9 @@ const MainLayout = () => {
         onExecuteTransaction={handleExecuteTransaction}
         onAddReminder={handleAddReminder}
         onSaveProfile={handleSaveProfile}
+        depositInput={depositInput}
+        setDepositInput={setDepositInput}
+        onCreateDeposit={handleCreateDeposit}
       />
 
     </div>

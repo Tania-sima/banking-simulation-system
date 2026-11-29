@@ -20,7 +20,10 @@ export default function Modals(
   selectedDate = new Date(),
   onExecuteTransaction, 
   onAddReminder,
-  onSaveProfile 
+  onSaveProfile,
+  depositInput,
+  setDepositInput,
+  onCreateDeposit,
 
   
 }) {
@@ -124,12 +127,123 @@ export default function Modals(
                 {activeModal === 'recharge' && 'Mobile Recharge'}
                 {activeModal === 'bill' && 'Official Utility Bill Pay'}
                 {activeModal === 'reminder' && 'Create Payment Reminder'}
+                {activeModal === 'deposit' && 'Create Deposit Request'}
               </h3>
               <X className="w-5 h-5 text-slate-400 hover:text-slate-600 cursor-pointer" onClick={() => setActiveModal(null)} />
             </div>
 
+
+    {/* DEPOSIT REQUEST FORM */}
+    {activeModal === 'deposit' && (
+    <form onSubmit={onCreateDeposit} className="space-y-4">
+
+        <div>
+            <label className="text-xs font-bold text-slate-600">
+                Deposit Plan
+            </label>
+            <select
+                value={depositInput.planType}
+                onChange={(e) =>
+                    setDepositInput({
+                        ...depositInput,
+                        planType: e.target.value
+                    })
+                }
+                className="w-full mt-1 border border-slate-200 rounded-xl px-3 py-2.5 text-xs bg-white"
+            >
+                <option value="FDR">FDR - Fixed Deposit Receipt</option>
+                <option value="DPS">DPS - Deposit Pension Scheme</option>
+            </select>
+        </div>
+
+        <div>
+            <label className="text-xs font-bold text-slate-600">
+                Amount (BDT)
+            </label>
+            <input
+                type="number"
+                min="1"
+                required
+                placeholder="Enter deposit amount"
+                value={depositInput.amount}
+                onChange={(e) =>
+                    setDepositInput({
+                        ...depositInput,
+                        amount: e.target.value
+                    })
+                }
+                className="w-full mt-1 border border-slate-200 rounded-xl px-3 py-2.5 text-xs"
+            />
+        </div>
+
+        <div>
+            <label className="text-xs font-bold text-slate-600">
+                Duration
+            </label>
+            <select
+                value={depositInput.months}
+                onChange={(e) =>
+                    setDepositInput({
+                        ...depositInput,
+                        months: e.target.value
+                    })
+                }
+                className="w-full mt-1 border border-slate-200 rounded-xl px-3 py-2.5 text-xs bg-white"
+            >
+                <option value="3">3 Months</option>
+                <option value="6">6 Months</option>
+                <option value="12">12 Months</option>
+                <option value="24">24 Months</option>
+                <option value="36">36 Months</option>
+                <option value="60">60 Months</option>
+            </select>
+        </div>
+
+        <div>
+            <label className="text-xs font-bold text-slate-600">
+                Debit Source
+            </label>
+            <select
+                value={depositInput.debitSource}
+                onChange={(e) =>
+                    setDepositInput({
+                        ...depositInput,
+                        debitSource: e.target.value
+                    })
+                }
+                className="w-full mt-1 border border-slate-200 rounded-xl px-3 py-2.5 text-xs bg-white"
+            >
+                <option value="Bank Account">Bank Account</option>
+                <option value="Wallet">Wallet</option>
+            </select>
+        </div>
+
+        <div className="rounded-xl bg-teal-50 border border-teal-100 p-3 text-xs text-[#0B2545]">
+            Your deposit amount will only be deducted after admin approval.
+        </div>
+
+        <div className="flex gap-2 pt-2">
+            <button
+                type="button"
+                onClick={() => setActiveModal(null)}
+                className="flex-1 bg-slate-100 text-slate-600 py-2.5 rounded-xl text-xs font-semibold"
+            >
+                Cancel
+            </button>
+
+            <button
+                type="submit"
+                className="flex-1 bg-[#028090] text-white py-2.5 rounded-xl text-xs font-semibold"
+            >
+                Submit Request
+            </button>
+        </div>
+    </form>
+)}
+
+
             {/* ADD REMINDER FORM */}
-           {activeModal === 'reminder' ? (
+       {activeModal !== 'deposit' && (activeModal === 'reminder' ? (
   <form onSubmit={onAddReminder} className="space-y-4">
     <div className="bg-[#028090]/10 border border-[#028090]/20 rounded-xl px-3 py-2 text-xs text-[#0B2545] flex items-center justify-between">
       <span className="font-semibold">Target Date:</span>
@@ -366,7 +480,7 @@ export default function Modals(
                   </button>
                 </div>
               </form>
-            )}
+                        ))}
           </div>
         </div>
       )}

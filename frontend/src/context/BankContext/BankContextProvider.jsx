@@ -6,7 +6,8 @@ import React, {
   useCallback,
   useRef,
 } from 'react';
-
+import { showSuccess, showError, showWarning, showInfo, showConfirm } from "../../Utilities/sweetAlert";
+import formatCurrency from "../../Utilities/formatCurrency";
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '../../Firebase/firebase.config';
 import api from '../../services/api';
@@ -78,7 +79,8 @@ export const BankContextProvider = ({ children }) => {
 
   // Navigation and UI states
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [showBalance, setShowBalance] = useState(true);
+  const [showBankBalance, setShowBankBalance] = useState(true);
+const [showWalletBalance, setShowWalletBalance] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -130,12 +132,14 @@ export const BankContextProvider = ({ children }) => {
   const [bankBalance, setBankBalance] = useState(0);
   const [walletBalance, setWalletBalance] = useState(0);
 
-  // Transactions (local demo records are retained as a fallback)
+  // Transactions 
   const [transactions, setTransactions] = useState(() =>
     getSavedData('unity_clean_live_transactions', [])
   );
   const [transactionLoading, setTransactionLoading] = useState(false);
   const [transactionError, setTransactionError] = useState('');
+
+ 
 
   // Reminders
   const [reminders, setReminders] = useState(() =>
@@ -150,28 +154,13 @@ export const BankContextProvider = ({ children }) => {
   const unreadCount = notifications.filter((item) => !item.read).length;
 
   // Deposit plans
-  const [depositPlans, setDepositPlans] = useState(() =>
-    getSavedData('unity_deposit_plans', [
-      {
-        id: 'dp-1',
-        title: 'High-Yield Fixed Deposit',
-        principal: 500000,
-        rate: 8.5,
-        tenureMonths: 12,
-        startDate: 'Jan 15, 2026',
-        accruedProfit: 30120,
-      },
-      {
-        id: 'dp-2',
-        title: 'Monthly DPS Growth Scheme',
-        monthlyInstallment: 10000,
-        totalDeposited: 80000,
-        rate: 7.2,
-        tenureMonths: 36,
-        accruedProfit: 3450,
-      },
-    ])
-  );
+    const [depositPlans, setDepositPlans] = useState([]);
+    const [depositRequests, setDepositRequests] = useState([]);
+    const [depositLoading, setDepositLoading] = useState(false);
+
+     const [installmentHistory, setInstallmentHistory] = useState([]);
+    const [installmentHistoryLoading, setInstallmentHistoryLoading] = useState(false);
+
 
   // Security settings
   const [dailyLimit, setDailyLimit] = useState(500000);
@@ -228,101 +217,176 @@ export const BankContextProvider = ({ children }) => {
     }
   }, []);
 
+  // Fetch Deposit History and Active Deposit Plans
+  const fetchDepositRequests = useCallback(async () => {
+  try {
+    setDepositLoading(true);
+
+    const response = await api.get('/deposits');
+
+    const requests = response.data.deposits || [];
+
+    setDepositRequests(requests);
+
+    const approvedPlans = requests
+      .filter((request) => request.status === 'approved')
+      .map((request) => ({
+        id: request._id,
+
+        title:
+          request.planType === 'FDR'
+            ? 'Fixed Deposit (FDR)'
+            : 'Monthly DPS Scheme',
+
+        type: request.planType,
+
+        principal: Number(
+          request.totalDeposited ?? request.amount ?? 0
+        ),
+
+        totalDeposited: Number(
+          request.totalDeposited ?? request.amount ?? 0
+        ),
+
+        rate: Number(
+          request.profitRate ??
+          (request.planType === 'FDR' ? 7 : 6)
+        ),
+
+        tenureMonths: Number(request.months || 0),
+
+        accruedProfit: Number(request.profitAmount || 0),
+
+        maturityDate: request.maturityDate || null,
+
+        profitClaimed: request.profitClaimed === true,
+
+        profitAmount: Number(request.profitAmount || 0),
+
+        startDate: request.approvedAt || request.updatedAt,
+
+        debitSource: request.debitSource,
+      }));
+
+    setDepositPlans(approvedPlans);
+
+  } catch (error) {
+    console.error(
+      'Fetch Deposit History Error:',
+      error.response?.data || error.message
+    );
+  } finally {
+    setDepositLoading(false);
+  }
+}, []);
+
   // Refresh Firebase user profile from backend
 const requestIdRef = useRef(0);
 
-const refreshUserProfile = useCallback(async (firebaseUser = auth.currentUser) => {
-  const requestId = ++requestIdRef.current;
-  // Ignore any transaction-history response belonging to a previous refresh/user.
-  transactionRequestIdRef.current++;
+const refreshUserProfile = useCallback(
+  async (firebaseUser = auth.currentUser) => {
+    const requestId = ++requestIdRef.current;
 
-  if (!firebaseUser) {
-    setUserProfile({
-      name: '',
-      accountNumber: '',
-      walletNumber: '',
-      email: '',
-      avatarUrl: '',
-    });
-
-    setBankAccount(null);
-    setWallet(null);
-    setBankBalance(0);
-    setWalletBalance(0);
     transactionRequestIdRef.current++;
-    setTransactions([]);
-    setTransactionError('');
-    setTransactionLoading(false);
-    setProfileLoading(false);
 
-    return null;
-  }
+    if (!firebaseUser) {
+      setUserProfile({
+        name: '',
+        accountNumber: '',
+        walletNumber: '',
+        email: '',
+        avatarUrl: '',
+      });
 
-  try {
-    setProfileLoading(true);
-    setProfileError('');
+      setBankAccount(null);
+      setWallet(null);
+      setBankBalance(0);
+      setWalletBalance(0);
 
-    const token = await firebaseUser.getIdToken();
-
-    const response = await api.get('/protected', {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-
-    if (requestId !== requestIdRef.current) return null;
-
-    const user = response.data.user;
-
-    const bank = user.bankAccount || null;
-    const userWallet = user.wallet || null;
-
-    setBankAccount(bank);
-    setWallet(userWallet);
-
-    setUserProfile({
-      name: user.name || '',
-      accountNumber: bank?.accountNumber || '',
-      walletNumber: userWallet?.phoneNumber || user.phoneNumber || '',
-      email: user.email || firebaseUser.email || '',
-      avatarUrl: firebaseUser.photoURL || '',
-    });
-
-    setBankBalance(Number(bank?.balance || 0));
-    setWalletBalance(Number(userWallet?.balance || 0));
-
-  
-    // Fetch transaction history for both Bank and Wallet customers.
-    if (bank || userWallet) {
-      await fetchTransactions();
-    } else {
       transactionRequestIdRef.current++;
+
       setTransactions([]);
       setTransactionError('');
       setTransactionLoading(false);
-    }
-
-
-    return user;
-
-  } catch (error) {
-    console.error('Profile Fetch Error:', error);
-
-    if (requestId === requestIdRef.current) {
-      setProfileError(
-        error.response?.data?.message ||
-        'Failed to load your account information.'
-      );
-    }
-
-    throw error;
-
-  } finally {
-    if (requestId === requestIdRef.current) {
+      setDepositRequests([]);
+      setDepositPlans([]);
+      setDepositLoading(false);
       setProfileLoading(false);
+
+      return null;
     }
-  }
-}, [fetchTransactions]);
+
+    try {
+      setProfileLoading(true);
+      setProfileError('');
+
+      const token = await firebaseUser.getIdToken();
+
+      const response = await api.get('/protected', {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (requestId !== requestIdRef.current) return null;
+
+      const user = response.data.user;
+
+      const bank = user.bankAccount || null;
+      const userWallet = user.wallet || null;
+
+      setBankAccount(bank);
+      setWallet(userWallet);
+
+      setUserProfile({
+        name: user.name || '',
+        accountNumber: bank?.accountNumber || '',
+        walletNumber:
+          userWallet?.phoneNumber || user.phoneNumber || '',
+        email: user.email || firebaseUser.email || '',
+        avatarUrl: firebaseUser.photoURL || '',
+      });
+
+      setBankBalance(Number(bank?.balance || 0));
+      setWalletBalance(Number(userWallet?.balance || 0));
+
+      if (bank || userWallet) {
+        await fetchTransactions();
+        await fetchDepositRequests();
+      } else {
+        transactionRequestIdRef.current++;
+
+        setTransactions([]);
+        setTransactionError('');
+        setTransactionLoading(false);
+
+        setDepositRequests([]);
+        setDepositPlans([]);
+        setDepositLoading(false);
+      }
+
+      return user;
+
+    } catch (error) {
+      console.error('Profile Fetch Error:', error);
+
+      if (requestId === requestIdRef.current) {
+        setProfileError(
+          error.response?.data?.message ||
+          'Failed to load your account information.'
+        );
+      }
+
+      throw error;
+
+    } finally {
+      if (requestId === requestIdRef.current) {
+        setProfileLoading(false);
+      }
+    }
+  },
+  [fetchTransactions, fetchDepositRequests]
+);
 
 
  // Firebase Authentication + Backend Profile
@@ -399,18 +463,9 @@ useEffect(() => {
     );
   }, [notifications]);
 
-  useEffect(() => {
-    localStorage.setItem(
-      'unity_deposit_plans',
-      JSON.stringify(depositPlans)
-    );
-  }, [depositPlans]);
-
-
  
   // Notification Handler
  
-
   const logNotification = (title, description) => {
     const newNotice = {
       id: Date.now(),
@@ -428,20 +483,27 @@ useEffect(() => {
   // Delete Transaction
  
 
-  const handleDeleteTransaction = (id) => {
+  const handleDeleteTransaction = async (id) => {
     // MongoDB transaction IDs are ObjectId strings (24 hexadecimal characters).
     // Verified bank transactions must not be deleted from the customer UI.
     if (/^[a-fA-F0-9]{24}$/.test(String(id))) {
-      return alert('Verified bank transaction records cannot be deleted.');
+      return showWarning('Cannot Delete', 'Verified bank transaction records cannot be deleted.');
     }
 
-    if (window.confirm('Are you sure you want to remove this demo transaction record?')) {
+    const confirmation = await showConfirm(
+      'Remove Transaction?',
+      'Are you sure you want to remove this demo transaction record?'
+    );
+
+    if (confirmation.isConfirmed) {
       setTransactions((prev) => prev.filter((item) => item.id !== id));
 
       logNotification(
         'Record Removed',
         'A demo transaction record was removed from your local history.'
       );
+
+      showSuccess('Transaction Removed', 'The demo transaction record was removed successfully.');
     }
   };
 
@@ -457,7 +519,7 @@ const handleExecuteTransaction = async (e) => {
   const val = Number(formInput.amount);
 
   if (!Number.isFinite(val) || val <= 0) {
-    return alert('Please enter a valid transfer amount.');
+    return showInfo('Please enter a valid transfer amount.');
   }
 
   // Bank-to-Bank and Bank-to-Wallet PINs are verified by backend.
@@ -466,15 +528,15 @@ const handleExecuteTransaction = async (e) => {
     ['bank_to_bank', 'bank_to_wallet', 'wallet_to_bank','wallet_to_wallet'].includes(formInput.sendChannel);
 
   if (!backendPinVerification && formInput.pin !== currentPin) {
-    return alert('Incorrect Security PIN.');
+    return showInfo('Incorrect Security PIN.');
   }
 
   if (!/^\d+(\.\d{1,2})?$/.test(String(formInput.amount))) {
-    return alert('Amount can have a maximum of 2 decimal places.');
+    return showInfo('Amount can have a maximum of 2 decimal places.');
   }
 
   if (val > dailyLimit) {
-    return alert(
+    return showInfo(
       `Transaction exceeds your daily limit of BDT ${dailyLimit.toLocaleString('en-IN')}.`
     );
   }
@@ -493,17 +555,17 @@ const handleExecuteTransaction = async (e) => {
     // BANK TO BANK
     if (channel === 'bank_to_bank') {
       if (!bankAccount) {
-        return alert('You do not have a bank account.');
+        return showInfo('You do not have a bank account.');
       }
 
       const receiverAccountNumber = formInput.recipient.trim();
 
       if (!/^\d{12}$/.test(receiverAccountNumber)) {
-        return alert('Please enter a valid 12-digit bank account number.');
+        return showInfo('Please enter a valid 12-digit bank account number.');
       }
 
       if (!/^\d{4}$/.test(formInput.pin)) {
-        return alert('Transaction PIN must be exactly 4 digits.');
+        return showInfo('Transaction PIN must be exactly 4 digits.');
       }
 
       try {
@@ -536,7 +598,7 @@ const handleExecuteTransaction = async (e) => {
           console.error('Profile Refresh Error:', refreshError);
         }
 
-        alert('Bank transfer completed successfully!');
+        showInfo('Bank transfer completed successfully!');
         return;
 
       } catch (error) {
@@ -545,7 +607,7 @@ const handleExecuteTransaction = async (e) => {
           error.response?.data || error.message
         );
 
-        return alert(
+        return showInfo(
           error.response?.data?.message ||
           error.message ||
           'Bank transfer failed. Please try again.'
@@ -555,22 +617,22 @@ const handleExecuteTransaction = async (e) => {
     // BANK TO WALLET
     } else if (channel === 'bank_to_wallet') {
       if (!bankAccount) {
-        return alert('You do not have a bank account.');
+        return showInfo('You do not have a bank account.');
       }
 
       const receiverPhoneNumber = formInput.recipient.trim();
 
       // Accept local and international Bangladeshi phone formats.
       if (!/^(\+8801|8801|01)[3-9]\d{8}$/.test(receiverPhoneNumber)) {
-        return alert('Please enter a valid Bangladeshi wallet number.');
+        return showInfo('Please enter a valid Bangladeshi wallet number.');
       }
 
       if (!/^\d{4}$/.test(formInput.pin)) {
-        return alert('Transaction PIN must be exactly 4 digits.');
+        return showInfo('Transaction PIN must be exactly 4 digits.');
       }
 
       if (bankBalance < val) {
-        return alert('Insufficient Bank Balance.');
+        return showInfo('Insufficient Bank Balance.');
       }
 
       try {
@@ -597,7 +659,7 @@ const handleExecuteTransaction = async (e) => {
           console.error('Profile Refresh Error:', refreshError);
         }
 
-        alert(
+        showInfo(
           response.data?.message ||
           'Bank-to-Wallet transfer completed successfully!'
         );
@@ -610,7 +672,7 @@ const handleExecuteTransaction = async (e) => {
           error.response?.data || error.message
         );
 
-        return alert(
+        return showInfo(
           error.response?.data?.message ||
           error.message ||
           'Bank-to-Wallet transfer failed. Please try again.'
@@ -622,21 +684,21 @@ const handleExecuteTransaction = async (e) => {
 } 
 else if (channel === 'wallet_to_bank') {
   if (!wallet) {
-    return alert('You do not have a wallet.');
+    return showInfo('You do not have a wallet.');
   }
 
   const receiverAccountNumber = formInput.recipient.trim();
 
   if (!/^\d{12}$/.test(receiverAccountNumber)) {
-    return alert('Please enter a valid 12-digit bank account number.');
+    return showInfo('Please enter a valid 12-digit bank account number.');
   }
 
   if (!/^\d{4}$/.test(formInput.pin)) {
-    return alert('Transaction PIN must be exactly 4 digits.');
+    return showInfo('Transaction PIN must be exactly 4 digits.');
   }
 
   if (walletBalance < val) {
-    return alert('Insufficient Wallet Balance.');
+    return showInfo('Insufficient Wallet Balance.');
   }
 
   try {
@@ -667,7 +729,7 @@ else if (channel === 'wallet_to_bank') {
       console.error('Profile Refresh Error:', refreshError);
     }
 
-    alert(
+    showInfo(
       response.data?.message ||
       'Wallet-to-Bank transfer completed successfully!'
     );
@@ -680,7 +742,7 @@ else if (channel === 'wallet_to_bank') {
       error.response?.data || error.message
     );
 
-    return alert(
+    return showInfo(
       error.response?.data?.message ||
       error.message ||
       'Wallet-to-Bank transfer failed. Please try again.'
@@ -693,21 +755,21 @@ else if (channel === 'wallet_to_bank') {
   else if (channel === 'wallet_to_wallet') {
 
     if (!wallet) {
-        return alert('You do not have a wallet.');
+        return showInfo('You do not have a wallet.');
     }
 
     const receiverPhoneNumber = formInput.recipient.trim();
 
     if (!/^(\+8801|8801|01)[3-9]\d{8}$/.test(receiverPhoneNumber)) {
-        return alert('Please enter a valid Bangladeshi wallet phone number.');
+        return showInfo('Please enter a valid Bangladeshi wallet phone number.');
     }
 
     if (!/^\d{4}$/.test(formInput.pin)) {
-        return alert('Transaction PIN must be exactly 4 digits.');
+        return showInfo('Transaction PIN must be exactly 4 digits.');
     }
 
     if (walletBalance < val) {
-        return alert('Insufficient Wallet Balance.');
+        return showInfo('Insufficient Wallet Balance.');
     }
 
     try {
@@ -733,7 +795,7 @@ else if (channel === 'wallet_to_bank') {
             console.error('Profile refresh error:', refreshError);
         }
 
-        alert(
+        showInfo(
             response.data?.message ||
             'Wallet-to-Wallet transfer completed successfully!'
         );
@@ -746,7 +808,7 @@ else if (channel === 'wallet_to_bank') {
             error.response?.data || error.message
         );
 
-        return alert(
+        return showInfo(
             error.response?.data?.message ||
             error.message ||
             'Wallet-to-Wallet transfer failed.'
@@ -759,15 +821,15 @@ else if (channel === 'wallet_to_bank') {
 
     if (formInput.addChannel === 'bank_to_wallet') {
       if (!bankAccount) {
-        return alert('You do not have a bank account to top up your wallet.');
+        return showInfo('You do not have a bank account to top up your wallet.');
       }
 
       if (!wallet) {
-        return alert('You do not have a wallet.');
+        return showInfo('You do not have a wallet.');
       }
 
       if (bankBalance < val) {
-        return alert('Insufficient Bank Balance.');
+        return showInfo('Insufficient Bank Balance.');
       }
 
       setBankBalance((prev) => prev - val);
@@ -794,11 +856,11 @@ else if (channel === 'wallet_to_bank') {
 
     } else {
       if (!wallet || !bankAccount) {
-        return alert('Both Bank Account and Wallet are required for this transfer.');
+        return showInfo('Both Bank Account and Wallet are required for this transfer.');
       }
 
       if (walletBalance < val) {
-        return alert('Insufficient Wallet Balance.');
+        return showInfo('Insufficient Wallet Balance.');
       }
 
       setWalletBalance((prev) => prev - val);
@@ -827,11 +889,11 @@ else if (channel === 'wallet_to_bank') {
   } else if (activeModal === 'cashout') {
 
     if (!wallet) {
-      return alert('You do not have a wallet.');
+      return showInfo('You do not have a wallet.');
     }
 
     if (walletBalance < val) {
-      return alert('Insufficient Virtual Wallet Balance.');
+      return showInfo('Insufficient Virtual Wallet Balance.');
     }
 
     setWalletBalance((prev) => prev - val);
@@ -858,11 +920,11 @@ else if (channel === 'wallet_to_bank') {
   } else if (activeModal === 'recharge') {
 
     if (!wallet) {
-      return alert('You do not have a wallet.');
+      return showInfo('You do not have a wallet.');
     }
 
     if (walletBalance < val) {
-      return alert('Insufficient Virtual Wallet Balance.');
+      return showInfo('Insufficient Virtual Wallet Balance.');
     }
 
     setWalletBalance((prev) => prev - val);
@@ -890,22 +952,22 @@ else if (channel === 'wallet_to_bank') {
 
     if (formInput.billSource === 'Bank Account') {
       if (!bankAccount) {
-        return alert('You do not have a bank account.');
+        return showInfo('You do not have a bank account.');
       }
 
       if (bankBalance < val) {
-        return alert('Insufficient Bank Balance.');
+        return showInfo('Insufficient Bank Balance.');
       }
 
       setBankBalance((prev) => prev - val);
 
     } else {
       if (!wallet) {
-        return alert('You do not have a wallet.');
+        return showInfo('You do not have a wallet.');
       }
 
       if (walletBalance < val) {
-        return alert('Insufficient Wallet Balance.');
+        return showInfo('Insufficient Wallet Balance.');
       }
 
       setWalletBalance((prev) => prev - val);
@@ -934,98 +996,81 @@ else if (channel === 'wallet_to_bank') {
   setFormInput(defaultFormInput);
   setActiveModal(null);
 
-  alert('Demo transaction completed. Backend balance has not been changed.');
+  showInfo('Demo transaction completed. Backend balance has not been changed.');
 };
 
 
 
 
+   // Installment History
+
+   const fetchInstallmentHistory = async (depositId) => {
+     try {
+    setInstallmentHistoryLoading(true);
+
+    const response = await api.get(
+      `/deposits/${depositId}/installments`
+    );
+
+    setInstallmentHistory(response.data.installments || []);
+
+  } catch (error) {
+    console.error(
+      'Fetch Installment History Error:',
+      error.response?.data || error.message
+    );
+
+    setInstallmentHistory([]);
+  } finally {
+    setInstallmentHistoryLoading(false);
+  }
+};
+
+
   // Create a New Deposit
  
 
-  const handleCreateDeposit = (e) => {
+  const handleCreateDeposit = async (e) => {
     e.preventDefault();
 
-    const val = parseFloat(depositInput.amount);
+  const val = Number(depositInput.amount);
+  const months = parseInt(depositInput.months, 10) || 12;
+  const source = depositInput.debitSource;
 
-    if (!val || val <= 0) {
-      return alert('Please enter a valid deposit amount.');
-    }
+  // 1. Validate amount
+  if (!Number.isFinite(val) || val <= 0) {
+    return showInfo('Please enter a valid deposit amount.');
+  }
 
-    const source = depositInput.debitSource;
+  // 2. Validate duration
+  if (!Number.isInteger(months) || months <= 0) {
+    return showInfo('Please select a valid duration.');
+  }
 
-    if (source === 'Bank Account') {
+  // 3. Validate selected source
+  if (source === 'Bank Account' && !bankAccount) {
+    return showInfo('You do not have a bank account.');
+  }
 
-      if (!bankAccount) {
-        return alert('You do not have a bank account.');
-      }
+  if (source === 'Wallet' && !wallet) {
+    return showInfo('You do not have a wallet.');
+  }
 
-      if (bankBalance < val) {
-        return alert('Insufficient Bank Balance.');
-      }
-
-      setBankBalance((prev) => prev - val);
-
-    } else {
-
-      if (!wallet) {
-        return alert('You do not have a wallet.');
-      }
-
-      if (walletBalance < val) {
-        return alert('Insufficient Virtual Wallet Balance.');
-      }
-
-      setWalletBalance((prev) => prev - val);
-    }
-
-    const months = parseInt(depositInput.months) || 12;
-    const rate = depositInput.planType === 'FDR' ? 8.5 : 7.2;
-
-    const calculatedProfit = Math.round(
-      val * (rate / 100) * (months / 12)
-    );
-
-    const nowFormatted = getCurrentDateTime();
-    const refCode = generateReference();
-
-    const newScheme = {
-      id: `dp-${Date.now()}`,
-      title:
-        depositInput.planType === 'FDR'
-          ? 'Term Fixed Deposit (FDR)'
-          : 'Monthly DPS Scheme',
-      type: depositInput.planType,
-      principal: val,
-      rate,
-      tenureMonths: months,
-      startDate: new Date().toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }),
-      accruedProfit: calculatedProfit,
+  try {
+    // 4. Submit deposit request to backend
+    const response = await api.post('/deposits', {
+      planType: depositInput.planType,
+      amount: val,
+      months,
       debitSource: source,
-    };
+    });
 
-    setDepositPlans((prev) => [newScheme, ...prev]);
+    await fetchDepositRequests();
 
-    setTransactions((prev) => [
-      {
-        id: `tx-${Date.now()}`,
-        name: `Deposit Scheme (${newScheme.title})`,
-        category: 'Deposit Placement',
-        source,
-        date: nowFormatted,
-        amount: val,
-        type: 'Expend',
-        ref: refCode,
-      },
-      ...prev,
-    ]);
+    // 5. Close modal
+    setActiveModal(null);
 
-    setNewDepositModal(false);
-
+    // 6. Reset form
     setDepositInput({
       planType: 'FDR',
       amount: '',
@@ -1033,141 +1078,163 @@ else if (channel === 'wallet_to_bank') {
       debitSource: 'Bank Account',
     });
 
+    // 7. Notification
     logNotification(
-      'New Deposit Created',
-      `Invested BDT ${val.toLocaleString('en-IN')} into ${newScheme.title} from ${source}.`
+      'Deposit Request Submitted',
+      `Your ${depositInput.planType} request of BDT ${val.toLocaleString('en-IN')} has been submitted. Waiting for admin approval.`
     );
 
-    alert(`Demo deposit created with ${rate}% annual rate.`);
-  };
+    showInfo(
+      response.data.message ||
+      'Deposit request submitted successfully. Waiting for admin approval.'
+    );
+
+  } catch (error) {
+    console.error('Deposit Request Error:', error);
+
+    showInfo(
+      error.response?.data?.message ||
+      'Failed to submit deposit request. Please try again.'
+    );
+  }
+};
+
 
   // Pay DPS Installment 
   
+   const handlePayInstallment = async (plan) => {
+  const installmentVal = Number(customInstallmentAmount);
 
-  const handlePayInstallment = (plan) => {
-    const installmentVal = parseFloat(customInstallmentAmount);
+  if (!installmentVal || installmentVal <= 0) {
+    return showInfo('Please enter a valid installment amount.');
+  }
 
-    if (!installmentVal || installmentVal <= 0) {
-      return alert('Please enter a valid installment amount.');
-    }
+  if (!plan?.id) {
+    return showInfo('Invalid DPS plan.');
+  }
 
-    if (installmentSource === 'Bank Account') {
+  // Installment uses the debit source selected when creating the plan
+  const source = plan.debitSource;
 
-      if (!bankAccount) {
-        return alert('You do not have a bank account.');
-      }
+  if (source === 'Bank Account' && !bankAccount) {
+    return showInfo('You do not have a bank account.');
+  }
 
-      if (bankBalance < installmentVal) {
-        return alert('Insufficient Bank Balance.');
-      }
+  if (source === 'Wallet' && !wallet) {
+    return showInfo('You do not have a wallet.');
+  }
 
-      setBankBalance((prev) => prev - installmentVal);
-
-    } else {
-
-      if (!wallet) {
-        return alert('You do not have a wallet.');
-      }
-
-      if (walletBalance < installmentVal) {
-        return alert('Insufficient Wallet Balance.');
-      }
-
-      setWalletBalance((prev) => prev - installmentVal);
-    }
-
-    const addedProfit = Math.round(
-      installmentVal * (plan.rate / 100) * (1 / 12)
-    );
-
-    setDepositPlans((prev) =>
-      prev.map((item) =>
-        item.id === plan.id
-          ? {
-              ...item,
-              principal: (item.principal || 0) + installmentVal,
-              accruedProfit: (item.accruedProfit || 0) + addedProfit,
-            }
-          : item
-      )
-    );
-
-    const nowFormatted = getCurrentDateTime();
-    const refCode = generateReference();
-
-    setTransactions((prev) => [
+  try {
+    const response = await api.post(
+      `/deposits/${plan.id}/installments`,
       {
-        id: `tx-${Date.now()}`,
-        name: `DPS Deposit (${plan.title})`,
-        category: 'DPS Installment',
-        source: installmentSource,
-        date: nowFormatted,
         amount: installmentVal,
-        type: 'Expend',
-        ref: refCode,
-      },
-      ...prev,
-    ]);
+      }
+    );
+
+    // Refresh balances, transactions and deposit information
+    await refreshUserProfile();
 
     setDepositInstallmentModal(null);
 
     logNotification(
       'DPS Installment Deposited',
-      `BDT ${installmentVal.toLocaleString('en-IN')} deposited from ${installmentSource}.`
+      `BDT ${installmentVal.toLocaleString('en-IN')} deposited from ${source}.`
     );
 
-    alert(
-      `Demo installment of BDT ${installmentVal.toLocaleString('en-IN')} recorded.`
+    showInfo(
+      response.data.message ||
+      'DPS installment paid successfully.'
     );
-  };
+
+  } catch (error) {
+    console.error(
+      'DPS Installment Error:',
+      error.response?.data || error.message
+    );
+
+    showInfo(
+      error.response?.data?.message ||
+      'Failed to pay DPS installment. Please try again.'
+    );
+  }
+};
 
 
-  
   // Claim Deposit Profit 
 
 
-  const handleClaimProfit = (plan) => {
-    if (!bankAccount) {
-      return alert('You need a bank account to receive deposit profit.');
+const handleClaimProfit = async (plan) => {
+  if (!plan?.id) {
+     showError("Invalid Deposit!", "Invalid deposit plan.");
+    return;
+  }
+
+  if (plan.profitClaimed) {
+    showWarning(
+      "Already Claimed!",
+      "Profit has already been claimed."
+    );
+    return;
+  }
+
+  try {
+    const response = await api.post(
+      `/deposits/${plan.id}/claim-profit`
+    );
+
+    if (!response.data.success) {
+      throw new Error(
+        response.data.message || 'Profit claim failed.'
+      );
     }
 
-    if (!plan.accruedProfit || plan.accruedProfit <= 0) {
-      return alert('No profit available to claim right now.');
+    // Refresh latest profile, balances, deposits and transactions
+    try {
+      await refreshUserProfile();
+    } catch (refreshError) {
+      console.error(
+        'Profile Refresh Error:',
+        refreshError.response?.data || refreshError.message
+      );
+
+      // Keep deposit status updated even if profile refresh fails
+      setDepositPlans((prevPlans) =>
+        prevPlans.map((item) =>
+          item.id === plan.id
+            ? {
+                ...item,
+                profitClaimed: true,
+                profitAmount: response.data.profitAmount,
+              }
+            : item
+        )
+      );
     }
 
-    const profit = plan.accruedProfit;
+    showSuccess(
+  "Profit Claimed Successfully!",
+  `Profit: ${formatCurrency(response.data.profitAmount)}\n
+   Profit Rate: ${response.data.profitRate}%\n
+   Credited To: ${response.data.debitSource}`
+);
 
-    setBankBalance((prev) => prev + profit);
-
-    setDepositPlans((prev) =>
-      prev.map((item) =>
-        item.id === plan.id ? { ...item, accruedProfit: 0 } : item
-      )
+  } catch (error) {
+    console.error(
+      'Profit Claim Error:',
+      error.response?.data || error.message
     );
 
-    setTransactions((prev) => [
-      {
-        id: `tx-${Date.now()}`,
-        name: `${plan.title} (${plan.rate}% Interest Payout)`,
-        category: 'Deposit Profit Yield',
-        source: 'Deposit Scheme → Bank Account',
-        date: getCurrentDateTime(),
-        amount: profit,
-        type: 'Income',
-        ref: generateReference(),
-      },
-      ...prev,
-    ]);
+   showError(
+  "Profit Claim Failed!",
+  error.response?.data?.message ||
+  error.message ||
+  "Unable to claim deposit profit."
+);
+  }
+};
 
-    logNotification(
-      'Profit Disbursed',
-      `BDT ${profit.toLocaleString('en-IN')} interest credited to your Bank Card.`
-    );
 
-    alert(
-      `Demo profit of BDT ${profit.toLocaleString('en-IN')} recorded.`
-    );
-  };
 
 
   // Pay a Scheduled Bill 
@@ -1175,13 +1242,13 @@ else if (channel === 'wallet_to_bank') {
 
   const handlePayScheduledBill = (rem) => {
     if (!bankAccount) {
-      return alert('You need a bank account to pay this scheduled bill.');
+      return showInfo('You need a bank account to pay this scheduled bill.');
     }
 
     const numVal = parseFloat(rem.amount.replace(/[^0-9]/g, '')) || 0;
 
     if (bankBalance < numVal) {
-      return alert('Insufficient Bank Balance to settle this bill.');
+      return showInfo('Insufficient Bank Balance to settle this bill.');
     }
 
     setBankBalance((prev) => prev - numVal);
@@ -1207,7 +1274,7 @@ else if (channel === 'wallet_to_bank') {
       `${rem.title} (${rem.amount}) was deducted from Bank Card.`
     );
 
-    alert(`Demo payment recorded for ${rem.title}.`);
+    showInfo(`Demo payment recorded for ${rem.title}.`);
   };
 
 
@@ -1219,7 +1286,7 @@ else if (channel === 'wallet_to_bank') {
     e.preventDefault();
 
     if (!formInput.reminderTitle || !formInput.reminderAmount) {
-      return alert('Please enter all reminder details.');
+      return showInfo('Please enter all reminder details.');
     }
 
     const d = selectedDate.getDate();
@@ -1276,15 +1343,15 @@ else if (channel === 'wallet_to_bank') {
     e.preventDefault();
 
     if (pinChangeForm.oldPin !== currentPin) {
-      return alert('Current PIN does not match.');
+      return showInfo('Current PIN does not match.');
     }
 
     if (!/^\d{4}$/.test(pinChangeForm.newPin)) {
-      return alert('New PIN must be exactly 4 digits.');
+      return showInfo('New PIN must be exactly 4 digits.');
     }
 
     if (pinChangeForm.newPin !== pinChangeForm.confirmPin) {
-      return alert('New PIN and confirmation do not match.');
+      return showInfo('New PIN and confirmation do not match.');
     }
 
     setCurrentPin(pinChangeForm.newPin);
@@ -1300,7 +1367,7 @@ else if (channel === 'wallet_to_bank') {
       'Your 4-digit transfer PIN has been updated.'
     );
 
-    alert('Demo PIN updated. Backend PIN has not been changed.');
+    showInfo('Demo PIN updated. Backend PIN has not been changed.');
   };
 
 
@@ -1352,8 +1419,10 @@ const handleSelectBeneficiary = (acc) => {
     // Navigation and UI
     activeTab,
     setActiveTab,
-    showBalance,
-    setShowBalance,
+   showBankBalance,
+    setShowBankBalance,
+    showWalletBalance,
+    setShowWalletBalance,
     mobileMenuOpen,
     setMobileMenuOpen,
     notificationOpen,
@@ -1414,6 +1483,12 @@ const handleSelectBeneficiary = (acc) => {
     unreadCount,
     depositPlans,
     setDepositPlans,
+    depositRequests,
+    depositLoading,
+    fetchDepositRequests,
+    installmentHistory,
+    installmentHistoryLoading,
+    fetchInstallmentHistory,
 
     // Security
     dailyLimit,

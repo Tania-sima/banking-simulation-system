@@ -14,15 +14,20 @@ import { useNavigate } from 'react-router-dom';
 
 import QuickActions from '../../dashboard/QuickActions';
 import Beneficiaries from '../../dashboard/Beneficiaries';
+
 import { useBank } from '../../context/BankContext/BankContextProvider';
 import formatCurrency from '../../Utilities/formatCurrency';
+
+import { showWarning } from '../../Utilities/sweetAlert';
 
 const Dashboard = () => {
   const navigate = useNavigate();
 
   const {
-    showBalance,
-    setShowBalance,
+    showBankBalance,
+    setShowBankBalance,
+    showWalletBalance,
+    setShowWalletBalance,
     setActiveModal,
     setSelectedCardDetails,
     bankBalance,
@@ -36,16 +41,31 @@ const Dashboard = () => {
     handleSelectBeneficiary,
   } = useBank();
 
+  // Loading State
   if (profileLoading) {
     return (
       <div className="min-h-[300px] flex flex-col items-center justify-center gap-3">
         <span className="loading loading-spinner loading-lg text-[#028090]"></span>
+
         <p className="text-sm text-slate-500">
           Loading your account information...
         </p>
       </div>
     );
   }
+
+  // Wallet Action Handler
+  const handleWalletAction = (action) => {
+    if (wallet?.status !== 'active') {
+      showWarning(
+        'Wallet Unavailable',
+        'Your wallet is not active. Please contact support.'
+      );
+      return;
+    }
+
+    setActiveModal(action);
+  };
 
   return (
     <div className="space-y-6">
@@ -66,75 +86,83 @@ const Dashboard = () => {
             onClick={() => setSelectedCardDetails('bank')}
             className="h-56 rounded-2xl p-6 text-white bg-gradient-to-tr from-[#022B42] via-[#055174] to-[#0A7398] relative overflow-hidden flex flex-col justify-between shadow-lg select-none cursor-pointer hover:shadow-xl hover:scale-[1.01] transition-all group"
           >
+
             {/* Bank Header */}
             <div className="flex items-center justify-between z-10">
+
               <div className="flex items-center space-x-2">
                 <div className="w-5 h-5 bg-[#FFBF00] flex items-center justify-center font-bold text-[#022B42] text-[10px] rounded-xs">
                   B
                 </div>
 
                 <span className="font-extrabold tracking-wider text-sm text-white">
-                  BRAC BANK
+                  UNITY BANK
                 </span>
               </div>
 
+              {/* Bank Balance Visibility */}
               <div
                 className="flex items-center space-x-1.5 bg-black/20 px-2.5 py-1 rounded-lg backdrop-blur-xs border border-white/10"
                 onClick={(e) => e.stopPropagation()}
               >
                 <span className="text-xs font-bold text-cyan-200">
-                  {showBalance
+                  {showBankBalance
                     ? formatCurrency(bankBalance)
                     : '৳ ••••••'}
                 </span>
 
                 <button
                   type="button"
-                  onClick={() => setShowBalance(!showBalance)}
+                  onClick={() => setShowBankBalance(!showBankBalance)}
                   className="text-cyan-200/80 hover:text-white transition cursor-pointer"
                 >
-                  {showBalance ? (
+                  {showBankBalance ? (
                     <Eye className="w-3.5 h-3.5" />
                   ) : (
                     <EyeOff className="w-3.5 h-3.5" />
                   )}
                 </button>
               </div>
+
             </div>
 
             {/* Card Chip */}
             <div className="flex items-center space-x-3 z-10 my-1">
+
               <div className="w-10 h-7 rounded-md bg-gradient-to-br from-[#E2B755] via-[#F8DE7E] to-[#C59B27] p-0.5 shadow-sm border border-[#A67C1E]/40 flex flex-col justify-between">
                 <div className="w-full h-[1px] bg-[#936C18]/40 mt-1.5"></div>
                 <div className="w-full h-[1px] bg-[#936C18]/40 mb-1.5"></div>
               </div>
 
               <Wifi className="w-5 h-5 text-white/80 rotate-90" />
+
             </div>
 
             {/* Bank Card Details */}
             <div className="z-10 space-y-1">
+
               <div className="font-mono text-base tracking-[0.22em] text-white font-semibold">
-                0000 0000 0000 {userProfile?.accountNumber || bankAccount?.accountNumber}
+                {userProfile?.accountNumber ||
+                  bankAccount?.accountNumber ||
+                  'Account Number Unavailable'}
               </div>
 
               <div className="flex items-center justify-between pt-1">
+
                 <div className="space-y-0.5">
+
                   <span className="text-[8px] font-mono text-cyan-200 block">
-                    4587
+                    UNITYPAY BANK ACCOUNT
                   </span>
 
-                  <div className="flex items-center space-x-3 text-[9px] font-mono text-cyan-100">
-                    <span>VALID FROM 02/25</span>
-                    <span>VALID THRU 02/30</span>
-                  </div>
-
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-white block pt-0.5">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-white block pt-1">
                     {userProfile?.name}
                   </span>
+
                 </div>
 
                 <div className="text-right leading-none flex flex-col items-end">
+
                   <span className="text-xl font-black italic tracking-tighter text-white block">
                     VISA
                   </span>
@@ -142,67 +170,92 @@ const Dashboard = () => {
                   <span className="text-[9px] text-cyan-200 font-semibold opacity-0 group-hover:opacity-100 transition-opacity">
                     Click for Details ↗
                   </span>
+
                 </div>
+
               </div>
+
             </div>
+
           </div>
         )}
 
-        {/* Digital Wallet Card OR Create Wallet Card */}
+        {/* Existing Digital Wallet OR Create Wallet */}
         {wallet ? (
 
-          /* Existing Wallet */
           <div
             onClick={() => setSelectedCardDetails('wallet')}
             className="h-56 rounded-2xl p-6 bg-white border border-slate-200 shadow-xs flex flex-col justify-between cursor-pointer hover:shadow-md hover:border-[#028090]/50 hover:scale-[1.01] transition-all group"
           >
+
+            {/* Wallet Header */}
             <div className="flex items-center justify-between">
+
               <div className="flex items-center space-x-2">
+
                 <Wallet className="w-4 h-4 text-[#028090]" />
 
                 <span className="text-xs text-slate-500 font-bold uppercase tracking-wider">
                   Digital Wallet
                 </span>
+
               </div>
 
-              <span className="text-[10px] bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full font-bold">
-                {wallet.status === 'active'
-                  ? 'Active'
-                  : wallet.status || 'Active'}
+              {/* Wallet Status */}
+              <span
+                className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold ${
+                  wallet.status === 'active'
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : wallet.status === 'blocked'
+                    ? 'bg-red-50 text-red-700'
+                    : 'bg-amber-50 text-amber-700'
+                }`}
+              >
+                {wallet.status
+                  ? wallet.status.charAt(0).toUpperCase() +
+                    wallet.status.slice(1)
+                  : 'Unknown'}
               </span>
+
             </div>
 
+            {/* Wallet Balance */}
             <div>
+
               <span className="text-[11px] text-slate-400 block font-medium">
                 Digital Wallet Balance
               </span>
 
               <div className="text-3xl font-black text-[#0B2545] mt-1">
-                {showBalance
+                {showWalletBalance
                   ? formatCurrency(walletBalance)
                   : '৳ ••••••'}
               </div>
 
+              {/* Wallet Number and Visibility */}
               <div className="flex items-center justify-between mt-1">
+
                 <p className="text-xs text-slate-400 font-mono">
-                  ID: {wallet.walletNumber || wallet._id}
+                  ID: {wallet.phoneNumber || 'Phone Number Unavailable'}
                 </p>
 
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setShowBalance(!showBalance);
+                    setShowWalletBalance(!showWalletBalance);
                   }}
                   className="text-[#028090] cursor-pointer"
                 >
-                  {showBalance ? (
+                  {showWalletBalance ? (
                     <Eye className="w-4 h-4" />
                   ) : (
                     <EyeOff className="w-4 h-4" />
                   )}
                 </button>
+
               </div>
+
             </div>
 
             {/* Wallet Actions */}
@@ -210,20 +263,25 @@ const Dashboard = () => {
               className="flex items-center space-x-3 pt-3 border-t border-slate-100"
               onClick={(e) => e.stopPropagation()}
             >
+
               <button
-                onClick={() => setActiveModal('add')}
+                type="button"
+                onClick={() => handleWalletAction('add')}
                 className="flex-1 bg-[#028090]/10 hover:bg-[#028090]/20 text-[#028090] text-xs font-bold py-2 rounded-xl transition cursor-pointer text-center"
               >
                 + Top Up
               </button>
 
               <button
-                onClick={() => setActiveModal('cashout')}
-                className="flex-1 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold py-2 rounded-xl transition cursor-pointer"
+                type="button"
+                onClick={() => handleWalletAction('cashout')}
+                className="flex-1 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold py-2 rounded-xl transition cursor-pointer text-center"
               >
                 Cash Out
               </button>
+
             </div>
+
           </div>
 
         ) : (
@@ -233,6 +291,7 @@ const Dashboard = () => {
             onClick={() => navigate('/wallet-register')}
             className="h-56 rounded-2xl p-6 bg-white border border-slate-200 shadow-xs flex flex-col justify-center items-center text-center cursor-pointer hover:shadow-md hover:border-[#028090]/50 hover:scale-[1.01] transition-all group"
           >
+
             <div className="w-14 h-14 rounded-2xl bg-[#028090]/10 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
               <Wallet className="w-7 h-7 text-[#028090]" />
             </div>
@@ -249,6 +308,7 @@ const Dashboard = () => {
               Create Wallet
               <ArrowRight className="w-4 h-4" />
             </div>
+
           </div>
 
         )}
@@ -258,6 +318,7 @@ const Dashboard = () => {
       {/* No Account Message */}
       {!bankAccount && !wallet && (
         <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center">
+
           <Wallet className="w-10 h-10 text-slate-300 mx-auto mb-3" />
 
           <h2 className="text-lg font-bold text-[#0B2545]">
@@ -275,6 +336,7 @@ const Dashboard = () => {
             <Plus className="w-4 h-4" />
             Create Wallet
           </button>
+
         </div>
       )}
 

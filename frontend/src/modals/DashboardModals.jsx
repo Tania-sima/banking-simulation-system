@@ -1,6 +1,10 @@
+
 import React from 'react';
 import { Wallet } from 'lucide-react';
 import formatCurrency from '../Utilities/formatCurrency';
+import { showWarning } from '../Utilities/sweetAlert';
+import { useBank } from '../context/BankContext/BankContextProvider';
+
 
 const DashboardModals = ({
   newDepositModal,
@@ -23,13 +27,76 @@ const DashboardModals = ({
   setSelectedCardDetails,
   userProfile,
   dailyLimit,
+  
   twoFactorAuth,
   setActiveModal,
 }) => {
+  const {wallet} = useBank();
+  const isWalletActive = wallet?.status === 'active';
+
+  const getWalletStatusStyle = () => {
+    switch (wallet?.status) {
+      case 'active':
+        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      case 'blocked':
+        return 'bg-red-50 text-red-700 border-red-200';
+      case 'pending':
+        return 'bg-amber-50 text-amber-700 border-amber-200';
+      default:
+        return 'bg-slate-100 text-slate-600 border-slate-200';
+    }
+  };
+ 
+  const getWalletStatus = () => {
+    if (!wallet?.status) return 'Unknown';
+
+    return wallet.status.charAt(0).toUpperCase() + wallet.status.slice(1);
+  };
+
+  const handleWalletAction = (action) => {
+    if (!isWalletActive) {
+      showWarning(
+        'Wallet Unavailable',
+        'Your wallet is not active. Please contact support.'
+      );
+      return;
+    }
+
+    setSelectedCardDetails(null);
+    setActiveModal(action);
+  };
+
+  const handleDepositSourceChange = (value) => {
+    if (value === 'Virtual Wallet' && !isWalletActive) {
+      showWarning(
+        'Wallet Unavailable',
+        'Your wallet is not active. Please select Bank Account.'
+      );
+      return;
+    }
+
+    setDepositInput({
+      ...depositInput,
+      debitSource: value,
+    });
+  };
+
+  const handleInstallmentSourceChange = (value) => {
+    if (value === 'Virtual Wallet' && !isWalletActive) {
+      showWarning(
+        'Wallet Unavailable',
+        'Your wallet is not active. Please select Bank Account.'
+      );
+      return;
+    }
+
+    setInstallmentSource(value);
+  };
+
   return (
     <>
-     {/* New deposit modal */}
-       {newDepositModal && (
+      {/* New Deposit Modal */}
+      {newDepositModal && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100">
             <h3 className="font-bold text-base text-[#0B2545] mb-4">
@@ -47,20 +114,19 @@ const DashboardModals = ({
 
                 <select
                   value={depositInput.debitSource}
-                  onChange={(e) =>
-                    setDepositInput({
-                      ...depositInput,
-                      debitSource: e.target.value,
-                    })
-                  }
+                  onChange={(e) => handleDepositSourceChange(e.target.value)}
                   className="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold text-slate-700 focus:outline-[#028090] bg-white"
                 >
                   <option value="Bank Account">
                     Bank Account ({formatCurrency(bankBalance)})
                   </option>
 
-                  <option value="Virtual Wallet">
+                  <option
+                    value="Virtual Wallet"
+                    disabled={!isWalletActive}
+                  >
                     Virtual Wallet ({formatCurrency(walletBalance)})
+                    {!isWalletActive ? ' (Unavailable)' : ''}
                   </option>
                 </select>
               </div>
@@ -99,6 +165,7 @@ const DashboardModals = ({
                   type="number"
                   required
                   min="1"
+                  step="0.01"
                   placeholder="e.g. 50000"
                   value={depositInput.amount}
                   onChange={(e) =>
@@ -133,7 +200,7 @@ const DashboardModals = ({
                 </select>
               </div>
 
-              {depositInput.amount > 0 && (
+              {Number(depositInput.amount) > 0 && (
                 <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-600 space-y-1">
                   <div className="flex justify-between">
                     <span>Est. Annual Rate:</span>
@@ -147,11 +214,11 @@ const DashboardModals = ({
                     <span>Est. Profit Yield:</span>
 
                     <span className="font-bold text-[#028090]">
-                       + {formatCurrency(
+                      + {formatCurrency(
                         Math.round(
                           Number(depositInput.amount) *
-                            (depositInput.planType === 'FDR' ? 0.085 : 0.072) *
-                            (parseInt(depositInput.months) / 12)
+                          (depositInput.planType === 'FDR' ? 0.085 : 0.072) *
+                          (parseInt(depositInput.months, 10) / 12)
                         )
                       )}
                     </span>
@@ -180,7 +247,7 @@ const DashboardModals = ({
         </div>
       )}
 
-      {/* DPS installment modal */}
+      {/* DPS Installment Modal */}
       {depositInstallmentModal && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100">
@@ -195,6 +262,26 @@ const DashboardModals = ({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+
+                if (
+                  installmentSource === 'Virtual Wallet' &&
+                  !isWalletActive
+                ) {
+                  showWarning(
+                    'Wallet Unavailable',
+                    'Your wallet is not active. Please select Bank Account.'
+                  );
+                  return;
+                }
+
+                if (Number(customInstallmentAmount) <= 0) {
+                  showWarning(
+                    'Invalid Amount',
+                    'Please enter a valid installment amount.'
+                  );
+                  return;
+                }
+
                 handlePayInstallment(depositInstallmentModal);
               }}
               className="space-y-3.5 text-xs"
@@ -206,15 +293,21 @@ const DashboardModals = ({
 
                 <select
                   value={installmentSource}
-                  onChange={(e) => setInstallmentSource(e.target.value)}
+                  onChange={(e) =>
+                    handleInstallmentSourceChange(e.target.value)
+                  }
                   className="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold text-slate-700 focus:outline-[#028090] bg-white"
                 >
                   <option value="Bank Account">
-                    Bank Account (BDT {bankBalance.toLocaleString('en-IN')})
+                    Bank Account ({formatCurrency(bankBalance)})
                   </option>
 
-                  <option value="Virtual Wallet">
-                    Virtual Wallet (BDT {walletBalance.toLocaleString('en-IN')})
+                  <option
+                    value="Virtual Wallet"
+                    disabled={!isWalletActive}
+                  >
+                    Virtual Wallet ({formatCurrency(walletBalance)})
+                    {!isWalletActive ? ' (Unavailable)' : ''}
                   </option>
                 </select>
               </div>
@@ -228,6 +321,7 @@ const DashboardModals = ({
                   type="number"
                   required
                   min="1"
+                  step="0.01"
                   placeholder="e.g. 1000"
                   value={customInstallmentAmount}
                   onChange={(e) =>
@@ -258,14 +352,14 @@ const DashboardModals = ({
         </div>
       )}
 
-      {/* Card details modal */}
+      {/* Card Details Modal */}
       {selectedCardDetails && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
 
+            {/* Bank Account Details */}
             {selectedCardDetails === 'bank' ? (
               <div className="space-y-4">
-
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <div className="flex items-center space-x-2.5">
                     <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#022B42] to-[#0A7398] text-white flex items-center justify-center font-bold text-xs">
@@ -274,64 +368,58 @@ const DashboardModals = ({
 
                     <div>
                       <h3 className="font-bold text-sm text-[#0B2545]">
-                        BRAC Bank Visa Platinum Card
+                        UnityPay Bank Account
                       </h3>
 
                       <p className="text-[11px] text-slate-400">
-                        Debit / Multi-Currency EMV Chip Card
+                        Bank Account Details
                       </p>
                     </div>
                   </div>
 
                   <span className="text-[10px] bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full border border-emerald-200">
-                    Active & Verified
+                    Account
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-3.5 rounded-2xl border border-slate-100 font-sans">
-
                   <div>
                     <span className="text-[10.5px] text-slate-400 font-medium block">
-                      Cardholder Name
+                      Account Holder
                     </span>
+
                     <span className="font-bold text-slate-800">
-                      {userProfile.name}
+                      {userProfile?.name || 'Name Unavailable'}
                     </span>
                   </div>
 
                   <div>
                     <span className="text-[10.5px] text-slate-400 font-medium block">
-                      Account / Masked Number
+                      Account Number
                     </span>
+
                     <span className="font-mono font-bold text-slate-800">
-                      •••• •••• •••• {userProfile.accountNumber}
+                      {userProfile?.accountNumber || 'Account Number Unavailable'}
                     </span>
                   </div>
 
                   <div>
                     <span className="text-[10.5px] text-slate-400 font-medium block">
-                      BIN Number
+                      Account Type
                     </span>
-                    <span className="font-mono font-bold text-slate-800">
-                      4587 (Visa Debit)
+
+                    <span className="font-bold text-slate-800">
+                      Savings Account
                     </span>
                   </div>
 
                   <div>
                     <span className="text-[10.5px] text-slate-400 font-medium block">
-                      Validity Period
+                      Current Balance
                     </span>
-                    <span className="font-mono font-bold text-slate-800">
-                      02/25 — 02/30
-                    </span>
-                  </div>
 
-                  <div>
-                    <span className="text-[10.5px] text-slate-400 font-medium block">
-                      Current Ledger Balance
-                    </span>
                     <span className="font-bold text-[#028090]">
-                     {formatCurrency(bankBalance)}
+                      {formatCurrency(bankBalance)}
                     </span>
                   </div>
 
@@ -339,17 +427,9 @@ const DashboardModals = ({
                     <span className="text-[10.5px] text-slate-400 font-medium block">
                       Daily Limit
                     </span>
-                    <span className="font-mono font-bold text-slate-800">
-                      {formatCurrency(dailyLimit)}
-                    </span>
-                  </div>
 
-                  <div>
-                    <span className="text-[10.5px] text-slate-400 font-medium block">
-                      NPSB / BEFTN Routing
-                    </span>
                     <span className="font-mono font-bold text-slate-800">
-                      060271892
+                      {formatCurrency(dailyLimit || 0)}
                     </span>
                   </div>
 
@@ -357,21 +437,24 @@ const DashboardModals = ({
                     <span className="text-[10.5px] text-slate-400 font-medium block">
                       2FA Verification
                     </span>
-                    <span className="font-bold text-emerald-600">
-                      {twoFactorAuth ? 'Enabled (OTP/SMS)' : 'Disabled'}
+
+                    <span className={`font-bold ${
+                      twoFactorAuth ? 'text-emerald-600' : 'text-slate-500'
+                    }`}>
+                      {twoFactorAuth ? 'Enabled' : 'Disabled'}
                     </span>
                   </div>
                 </div>
 
                 <div className="space-y-1.5 text-[11px] text-slate-500 bg-cyan-50/60 p-3 rounded-xl border border-cyan-100">
                   <p className="font-semibold text-[#0B2545]">
-                    Card Features & Privileges:
+                    Account Features:
                   </p>
 
                   <ul className="list-disc list-inside space-y-0.5 text-[10.5px]">
-                    <li>Direct access to DPS and term fixed deposit schemes.</li>
-                    <li>NPSB instant transfer supported for all local commercial banks.</li>
-                    <li>EMV Contactless NFC enabled for fast POS tap-and-pay.</li>
+                    <li>Deposit and withdrawal simulation.</li>
+                    <li>Bank-to-wallet and wallet-to-bank transfers.</li>
+                    <li>FDR and DPS deposit facilities.</li>
                   </ul>
                 </div>
 
@@ -397,8 +480,8 @@ const DashboardModals = ({
                 </div>
               </div>
             ) : (
+              /* Wallet Details */
               <div className="space-y-4">
-
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <div className="flex items-center space-x-2.5">
                     <div className="w-8 h-8 rounded-xl bg-[#028090]/15 text-[#028090] flex items-center justify-center font-bold text-sm">
@@ -416,19 +499,21 @@ const DashboardModals = ({
                     </div>
                   </div>
 
-                  <span className="text-[10px] bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full border border-emerald-200">
-                    Tier 2 Verified
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${getWalletStatusStyle()}`}
+                  >
+                    {getWalletStatus()}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-3.5 rounded-2xl border border-slate-100 font-sans">
-
                   <div>
                     <span className="text-[10.5px] text-slate-400 font-medium block">
                       Registered Account
                     </span>
+
                     <span className="font-bold text-slate-800">
-                      {userProfile.name}
+                      {userProfile?.name || userProfile?.name || 'Name Unavailable'}
                     </span>
                   </div>
 
@@ -436,8 +521,9 @@ const DashboardModals = ({
                     <span className="text-[10.5px] text-slate-400 font-medium block">
                       Wallet ID / Mobile
                     </span>
+
                     <span className="font-mono font-bold text-slate-800">
-                      {userProfile.walletNumber}
+                    {wallet?.phoneNumber || 'Phone Number Unavailable'}
                     </span>
                   </div>
 
@@ -445,6 +531,7 @@ const DashboardModals = ({
                     <span className="text-[10.5px] text-slate-400 font-medium block">
                       Current Balance
                     </span>
+
                     <span className="font-bold text-[#028090]">
                       {formatCurrency(walletBalance)}
                     </span>
@@ -454,8 +541,9 @@ const DashboardModals = ({
                     <span className="text-[10.5px] text-slate-400 font-medium block">
                       Associated Email
                     </span>
+
                     <span className="font-medium text-slate-800 truncate block">
-                      {userProfile.email}
+                      {userProfile?.email || 'Email Unavailable'}
                     </span>
                   </div>
 
@@ -463,6 +551,7 @@ const DashboardModals = ({
                     <span className="text-[10.5px] text-slate-400 font-medium block">
                       MFS Interoperability
                     </span>
+
                     <span className="font-medium text-slate-700">
                       bKash, Nagad, Rocket
                     </span>
@@ -472,6 +561,7 @@ const DashboardModals = ({
                     <span className="text-[10.5px] text-slate-400 font-medium block">
                       Cash Out Fee
                     </span>
+
                     <span className="font-medium text-slate-700">
                       0.0% (Simulation)
                     </span>
@@ -484,31 +574,25 @@ const DashboardModals = ({
                   </p>
 
                   <ul className="list-disc list-inside space-y-0.5 text-[10.5px] text-amber-800">
-                    <li>Instant mobile airtime recharges across GP, Banglalink, Robi, Airtel, Teletalk.</li>
-                    <li>Two-way sweep between BRAC Bank Card and Unity Wallet.</li>
-                    <li>Direct utility bill settlement without debit card OTP delays.</li>
+                    <li>Mobile airtime recharge facilities.</li>
+                    <li>Bank-to-wallet and wallet-to-bank transfers.</li>
+                    <li>Utility bill payment simulation.</li>
                   </ul>
                 </div>
 
-                <div className="flex space-x-2 pt-2">
+                <div className="flex flex-wrap gap-2 pt-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedCardDetails(null);
-                      setActiveModal('add');
-                    }}
-                    className="flex-1 py-2.5 bg-[#028090] hover:bg-[#0077B6] text-white rounded-xl text-xs font-bold transition cursor-pointer"
+                    onClick={() => handleWalletAction('add')}
+                    className="flex-1 min-w-0 py-2.5 bg-[#028090] hover:bg-[#0077B6] text-white rounded-xl text-xs font-bold transition cursor-pointer"
                   >
                     + Top Up Wallet
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedCardDetails(null);
-                      setActiveModal('cashout');
-                    }}
-                    className="flex-1 py-2.5 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-xl text-xs font-bold transition cursor-pointer"
+                    onClick={() => handleWalletAction('cashout')}
+                    className="flex-1 min-w-0 py-2.5 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-xl text-xs font-bold transition cursor-pointer"
                   >
                     Cash Out
                   </button>
