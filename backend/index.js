@@ -80,7 +80,7 @@ const client = new MongoClient(uri, {
 async function connectToMongoDB() {
    try{
 
-     await client.connect();
+    //  await client.connect();
 
     // Database collections
      const database = client.db('unityPay_DB');
@@ -93,6 +93,230 @@ async function connectToMongoDB() {
      const beneficiariesCollection = database.collection('beneficiaries');
      const remindersCollection = database.collection('reminders');
      const adminNotificationReadsCollection = database.collection('adminNotificationReads');
+     const notificationsCollection = database.collection('notifications');
+     const agentsCollection = database.collection('agents');
+     const demoBillsCollection = database.collection('demoBills');
+
+    //  Sample Bil
+    const sampleBills = [
+  
+  
+ 
+  // ELECTRICITY
+  {
+    provider: 'DESCO',
+    category: 'electricity',
+    customerId: '123456789',
+    customerName: 'Rahim Ahmed',
+    billingMonth: '2026-12',
+    amount: 1250,
+    status: 'unpaid',
+  },
+  {
+    provider: "DESCO",
+    category: "electricity",
+    customerId: "123456789",
+    customerName: "Rahim Ahmed",
+    billingMonth: "2026-12",
+    amount: 1250,
+    status: "unpaid",
+  },
+    {
+    provider: "DESCO",
+    category: "electricity",
+    customerId: "523456789",
+    customerName: "Farhana Akter",
+    billingMonth: "2026-11",
+    amount: 1150,
+    status: "paid",
+  },
+  {
+    provider: "DPDC",
+    category: "electricity",
+    customerId: "223456789",
+    customerName: "Karim Hasan",
+    billingMonth: "2026-12",
+    amount: 1850,
+    status: "unpaid",
+  },
+  {
+    provider: "NESCO",
+    category: "electricity",
+    customerId: "323456789",
+    customerName: "Nusrat Jahan",
+    billingMonth: "2026-12",
+    amount: 980,
+    status: "paid",
+  },
+  {
+    provider: "BPDB",
+    category: "electricity",
+    customerId: "423456789",
+    customerName: "Sabbir Hossain",
+    billingMonth: "2026-12",
+    amount: 1450,
+    status: "unpaid",
+  },
+
+  // GAS
+  {
+    provider: 'Titas Gas',
+    category: 'gas',
+    customerId: '987654321',
+    customerName: 'Karim Ahmed',
+    billingMonth: '2026-12',
+    amount: 950,
+    status: 'unpaid',
+  },
+    {
+    provider: "Titas Gas",
+    category: "gas",
+    customerId: "687654321",
+    customerName: "Mehedi Hasan",
+    billingMonth: "2026-11",
+    amount: 900,
+    status: "unpaid",
+  },
+  {
+    provider: "Titas Gas",
+    category: "gas",
+    customerId: "987654321",
+    customerName: "Karim Ahmed",
+    billingMonth: "2026-12",
+    amount: 950,
+    status: "unpaid",
+  },
+  {
+    provider: "Bakhrabad Gas",
+    category: "gas",
+    customerId: "887654321",
+    customerName: "Sadia Islam",
+    billingMonth: "2026-12",
+    amount: 1100,
+    status: "paid",
+  },
+  {
+    provider: "Jalalabad Gas",
+    category: "gas",
+    customerId: "787654321",
+    customerName: "Tanvir Rahman",
+    billingMonth: "2026-12",
+    amount: 850,
+    status: "unpaid",
+  },
+
+  // WATER
+  {
+    provider: "WASA Dhaka",
+    category: "water",
+    customerId: "456789123",
+    customerName: "Abdul Karim",
+    billingMonth: "2026-12",
+    amount: 650,
+    status: "unpaid",
+  },
+  {
+    provider: "Chattogram WASA",
+    category: "water",
+    customerId: "556789123",
+    customerName: "Mehedi Hasan",
+    billingMonth: "2026-12",
+    amount: 780,
+    status: "paid",
+  },
+  {
+    provider: "Khulna WASA",
+    category: "water",
+    customerId: "656789123",
+    customerName: "Farhana Akter",
+    billingMonth: "2026-12",
+    amount: 550,
+    status: "unpaid",
+  },
+   {
+    provider: 'WASA Dhaka',
+    category: 'water',
+    customerId: '456789123',
+    customerName: 'Abdul Karim',
+    billingMonth: '2026-12',
+    amount: 650,
+    status: 'unpaid',
+  },
+
+  // INTERNET
+  {
+    provider: "Doze",
+    category: "internet",
+    customerId: "DOZE10001",
+    customerName: "Rahim Ahmed",
+    billingMonth: "2026-12",
+    amount: 1000,
+    status: "unpaid",
+  },
+  {
+    provider: "Qubee",
+    category: "internet",
+    customerId: "QUBEE10002",
+    customerName: "Karim Hasan",
+    billingMonth: "2026-12",
+    amount: 1200,
+    status: "paid",
+  },
+  {
+    provider: "Dot Internet",
+    category: "internet",
+    customerId: "DOT10003",
+    customerName: "Nusrat Jahan",
+    billingMonth: "2026-12",
+    amount: 750,
+    status: "unpaid",
+  },
+
+  // EDUCATION
+  {
+    provider: "Dhaka Education Board",
+    category: "education",
+    customerId: "EDU10001",
+    customerName: "Sabbir Hossain",
+    billingMonth: "2026-12",
+    amount: 1500,
+    status: "unpaid",
+  },
+  {
+    provider: "Chittagong Education Board",
+    category: "education",
+    customerId: "EDU10002",
+    customerName: "Sadia Islam",
+    billingMonth: "2026-12",
+    amount: 1800,
+    status: "paid",
+  },
+  {
+    provider: "Rajshahi Education Board",
+    category: "education",
+    customerId: "EDU10003",
+    customerName: "Tanvir Rahman",
+    billingMonth: "2026-12",
+    amount: 1350,
+    status: "unpaid",
+  },
+
+
+];
+
+for (const bill of sampleBills) {
+  await demoBillsCollection.updateOne(
+    {
+      provider: bill.provider,
+      customerId: bill.customerId,
+      billingMonth: bill.billingMonth,
+    },
+    {
+      $setOnInsert: bill,
+    },
+    { upsert: true }
+  );
+}
 
      // Admin Authorization Middleware
     const verifyAdmin = async (req, res, next) => {
@@ -166,6 +390,10 @@ async function connectToMongoDB() {
                 { userId: 1, dateKey: 1 },
                 { name: 'user_reminders_by_date' }
             ),
+            notificationsCollection.createIndex(
+                { userId: 1, createdAt: -1 },
+                { name: 'user_notifications_by_date' }
+                ),
             accountsCollection.createIndex(
                 { nidNumber: 1 },
                 { unique: true, sparse: true }
@@ -179,16 +407,685 @@ async function connectToMongoDB() {
                 { receiverAccountId: 1, createdAt: -1 },
                 { name: 'receiver_transaction_history' }
             ),
+                transactionsCollection.createIndex(
+                { senderUserId: 1, createdAt: -1 },
+                { name: 'sender_wallet_transaction_history' }
+            ),
+
+            transactionsCollection.createIndex(
+                { receiverWalletUserId: 1, createdAt: -1 },
+                { name: 'receiver_wallet_transaction_history' }
+            ),
 
             transactionsCollection.createIndex(
                 { transferId: 1 },
                 { unique: true, name: 'unique_transfer_id' }
-            )
+            ),
+            agentsCollection.createIndex(
+                { phoneNumber: 1 },
+                { unique: true }
+            ),
+
         ]);
 
 
-    console.log('Successfully connected to MongoDB!')
+    console.log('Successfully connected to MongoDB!');
 
+    // Get Beneficiaries for a logged-in user
+    app.get('/beneficiaries', verifyFirebaseToken, async (req, res) => {
+  try {
+    const firebaseUid = req.user.uid;
+
+    const beneficiaries = await beneficiariesCollection
+      .find({ userId: firebaseUid })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.send(beneficiaries.map((item) => ({
+      ...item,
+      id: item._id.toString(),
+      accountNo: item.accountNo,
+    })));
+
+  } catch (error) {
+    console.error('Fetch Beneficiaries Error:', error);
+    res.status(500).send({ message: 'Failed to fetch beneficiaries' });
+  }
+});
+
+    // Add New Beneficiary
+app.post('/beneficiaries', verifyFirebaseToken, async (req, res) => {
+  try {
+    const firebaseUid = req.user.uid;
+
+    const { name, accountNo, channel, provider } = req.body;
+
+    // 1. Validate required fields
+    if (!name || !accountNo || !channel || !provider) {
+      return res.status(400).send({
+        message: 'All beneficiary fields are required',
+      });
+    }
+
+    // 2. Validate channel
+    if (!['Bank', 'Wallet'].includes(channel)) {
+      return res.status(400).send({
+        message: 'Invalid beneficiary channel',
+      });
+    }
+
+    // 3. Prepare beneficiary data
+    const newBeneficiary = {
+      userId: firebaseUid,
+      name: name.trim(),
+      accountNo: accountNo.trim(),
+      channel,
+      provider: provider.trim(),
+      createdAt: new Date(),
+    };
+
+    // 4. Save to MongoDB
+    const result = await beneficiariesCollection.insertOne(
+      newBeneficiary
+    );
+
+    res.status(201).send({
+      message: 'Beneficiary added successfully',
+      beneficiary: {
+        ...newBeneficiary,
+        id: result.insertedId.toString(),
+      },
+    });
+
+  } catch (error) {
+    // Duplicate beneficiary
+    if (error.code === 11000) {
+      return res.status(409).send({
+        message: 'This beneficiary already exists',
+      });
+    }
+
+    console.error('Add Beneficiary Error:', error);
+
+    res.status(500).send({
+      message: 'Failed to add beneficiary',
+    });
+  }
+});
+
+    // Delete Beneficiary
+    app.delete('/beneficiaries/:id', verifyFirebaseToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const firebaseUid = req.user.uid;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).send({
+        success: false,
+        message: 'Invalid beneficiary ID',
+      });
+    }
+
+    const result = await beneficiariesCollection.deleteOne({
+      _id: new ObjectId(id),
+      userId: firebaseUid,
+    });
+
+    if (result.deletedCount === 0) {
+      return res.status(404).send({
+        success: false,
+        message: 'Beneficiary not found',
+      });
+    }
+
+    res.send({
+      success: true,
+      message: 'Beneficiary deleted successfully',
+    });
+
+  } catch (error) {
+    console.error('Delete Beneficiary Error:', error);
+
+    res.status(500).send({
+      success: false,
+      message: 'Failed to delete beneficiary',
+    });
+  }
+});
+
+// Reminder Routes
+
+app.post('/reminders', verifyFirebaseToken, async (req, res) => {
+  try {
+    const firebaseUid = req.user.uid;
+
+    const {
+      title,
+      description,
+      type,
+      amount,
+      date,
+      time,
+    } = req.body;
+
+    const allowedTypes = [
+      'bill_payment',
+      'loan_installment',
+      'savings_deposit',
+      'fund_transfer',
+    ];
+
+    // Validate required fields
+    if (!title?.trim() || !type || !amount || !date || !time) {
+      return res.status(400).send({
+        success: false,
+        message: 'Title, type, amount, date and time are required',
+      });
+    }
+
+    if (!allowedTypes.includes(type)) {
+      return res.status(400).send({
+        success: false,
+        message: 'Invalid reminder type',
+      });
+    }
+
+    const numericAmount = Number(amount);
+
+    if (
+      !Number.isFinite(numericAmount) ||
+      numericAmount <= 0 ||
+      !/^\d+(\.\d{1,2})?$/.test(String(amount))
+    ) {
+      return res.status(400).send({
+        success: false,
+        message: 'Amount must be a valid positive number with up to 2 decimal places',
+      });
+    }
+
+    // Validate date and time format
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) ||
+      new Date(`${date}T00:00:00.000Z`).toISOString().slice(0, 10) !== date
+    ) {
+      return res.status(400).send({
+        success: false,
+        message: 'Invalid date or time format',
+      });
+    }
+
+    const reminder = {
+      userId: firebaseUid,
+      title: title.trim(),
+      description: description?.trim() || '',
+      type,
+      amount: numericAmount,
+      date,
+      dateKey: date,
+      time,
+      status: 'pending',
+      isCompleted: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    const result = await remindersCollection.insertOne(reminder);
+
+    res.status(201).send({
+      success: true,
+      message: 'Financial reminder created successfully',
+      reminder: {
+        ...reminder,
+        id: result.insertedId.toString(),
+      },
+    });
+
+  } catch (error) {
+    console.error('Create Reminder Error:', error);
+
+    res.status(500).send({
+      success: false,
+      message: 'Failed to create reminder',
+    });
+  }
+});
+
+
+
+// Get All Reminders for Logged-in User
+
+
+app.get('/reminders', verifyFirebaseToken, async (req, res) => {
+  try {
+    const firebaseUid = req.user.uid;
+
+    const reminders = await remindersCollection
+      .find({ userId: firebaseUid })
+      .sort({ date: 1, time: 1 })
+      .toArray();
+
+    res.send({
+      success: true,
+      totalReminders: reminders.length,
+      reminders: reminders.map((reminder) => ({
+        id: reminder._id.toString(),
+        title: reminder.title,
+        description: reminder.description,
+        type: reminder.type,
+        amount: reminder.amount,
+        date: reminder.date,
+        dateKey: reminder.dateKey,
+        time: reminder.time,
+        status: reminder.status,
+        isCompleted: reminder.isCompleted,
+        createdAt: reminder.createdAt,
+        updatedAt: reminder.updatedAt,
+      })),
+    });
+
+  } catch (error) {
+    console.error('Fetch Reminders Error:', error);
+
+    res.status(500).send({
+      success: false,
+      message: 'Failed to fetch reminders',
+    });
+  }
+});
+
+
+// Update Reminder Completion Status
+
+
+app.patch('/reminders/:id', verifyFirebaseToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const firebaseUid = req.user.uid;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).send({
+        success: false,
+        message: 'Invalid reminder ID',
+      });
+    }
+
+    const {
+      title,
+      description,
+      type,
+      amount,
+      date,
+      time,
+      status,
+      isCompleted,
+    } = req.body;
+
+    const allowedTypes = [
+      'bill_payment',
+      'loan_installment',
+      'savings_deposit',
+      'fund_transfer',
+    ];
+
+    const updateFields = {};
+
+    if (title !== undefined) {
+      if (typeof title !== 'string' || !title.trim()) {
+        return res.status(400).send({
+          success: false,
+          message: 'Title cannot be empty',
+        });
+      }
+
+      updateFields.title = title.trim();
+    }
+
+    if (description !== undefined) {
+      updateFields.description =
+        typeof description === 'string' ? description.trim() : '';
+    }
+
+    if (type !== undefined) {
+      if (!allowedTypes.includes(type)) {
+        return res.status(400).send({
+          success: false,
+          message: 'Invalid reminder type',
+        });
+      }
+
+      updateFields.type = type;
+    }
+
+    if (amount !== undefined) {
+      const numericAmount = Number(amount);
+
+      if (
+        !Number.isFinite(numericAmount) ||
+        numericAmount <= 0 ||
+        !/^\d+(\.\d{1,2})?$/.test(String(amount))
+      ) {
+        return res.status(400).send({
+          success: false,
+          message: 'Invalid amount',
+        });
+      }
+
+      updateFields.amount = numericAmount;
+    }
+
+    if (date !== undefined) {
+      if (
+        typeof date !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        new Date(`${date}T00:00:00.000Z`).toISOString().slice(0, 10) !== date
+      ) {
+        return res.status(400).send({
+          success: false,
+          message: 'Invalid date',
+        });
+      }
+
+      updateFields.date = date;
+      updateFields.dateKey = date;
+    }
+
+    if (time !== undefined) {
+      if (
+        typeof time !== 'string' ||
+        !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)
+      ) {
+        return res.status(400).send({
+          success: false,
+          message: 'Invalid time',
+        });
+      }
+
+      updateFields.time = time;
+    }
+
+    if (status !== undefined && !['pending', 'completed'].includes(status)) {
+      return res.status(400).send({
+        success: false,
+        message: 'Invalid status',
+      });
+    }
+
+    if (isCompleted !== undefined && typeof isCompleted !== 'boolean') {
+      return res.status(400).send({
+        success: false,
+        message: 'isCompleted must be a boolean',
+      });
+    }
+
+    if (status !== undefined && isCompleted !== undefined) {
+      if ((status === 'completed') !== isCompleted) {
+        return res.status(400).send({
+          success: false,
+          message: 'Status and completion value do not match',
+        });
+      }
+    }
+
+    if (status !== undefined) {
+      updateFields.status = status;
+      updateFields.isCompleted = status === 'completed';
+    } else if (isCompleted !== undefined) {
+      updateFields.isCompleted = isCompleted;
+      updateFields.status = isCompleted ? 'completed' : 'pending';
+    }
+
+    if (Object.keys(updateFields).length === 0) {
+      return res.status(400).send({
+        success: false,
+        message: 'No fields provided to update',
+      });
+    }
+
+    updateFields.updatedAt = new Date();
+
+    const result = await remindersCollection.updateOne(
+      {
+        _id: new ObjectId(id),
+        userId: firebaseUid,
+      },
+      {
+        $set: updateFields,
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).send({
+        success: false,
+        message: 'Reminder not found',
+      });
+    }
+
+    res.send({
+      success: true,
+      message: 'Reminder updated successfully',
+    });
+
+  } catch (error) {
+    console.error('Update Reminder Error:', error);
+
+    res.status(500).send({
+      success: false,
+      message: 'Failed to update reminder',
+    });
+  }
+});
+ 
+// Delete Reminder
+
+app.delete('/reminders/:id', verifyFirebaseToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const firebaseUid = req.user.uid;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).send({
+        success: false,
+        message: 'Invalid reminder ID',
+      });
+    }
+
+    const result = await remindersCollection.deleteOne({
+      _id: new ObjectId(id),
+      userId: firebaseUid,
+    });
+
+    if (result.deletedCount === 0) {
+      return res.status(404).send({
+        success: false,
+        message: 'Reminder not found',
+      });
+    }
+
+    res.send({
+      success: true,
+      message: 'Reminder deleted successfully',
+    });
+
+  } catch (error) {
+    console.error('Delete Reminder Error:', error);
+
+    res.status(500).send({
+      success: false,
+      message: 'Failed to delete reminder',
+    });
+  }
+});
+
+
+
+// Notification Routes
+
+// Get logged-in user's notifications
+app.get('/notifications', verifyFirebaseToken, async (req, res) => {
+    try {
+        const firebaseUid = req.user.uid;
+
+        const notifications = await notificationsCollection
+            .find({ userId: firebaseUid })
+            .sort({ createdAt: -1 })
+            .limit(100)
+            .toArray();
+
+        res.status(200).send({
+            message: "Notifications fetched successfully.",
+            notifications
+        });
+
+    } catch (error) {
+        console.error("Get Notifications Error:", error);
+
+        res.status(500).send({
+            message: "Failed to fetch notifications."
+        });
+    }
+});
+
+
+// Create a notification
+app.post('/notifications', verifyFirebaseToken, async (req, res) => {
+    try {
+        const firebaseUid = req.user.uid;
+        const { title, description } = req.body;
+
+        if (
+            typeof title !== 'string' ||
+            typeof description !== 'string' ||
+            !title.trim() ||
+            !description.trim()
+        ) {
+            return res.status(400).send({
+                message: "Title and description are required."
+            });
+        }
+
+        const newNotification = {
+            userId: firebaseUid,
+            title: title.trim(),
+            description: description.trim(),
+            read: false,
+            createdAt: new Date()
+        };
+
+        const result = await notificationsCollection.insertOne(
+            newNotification
+        );
+
+        res.status(201).send({
+            message: "Notification created successfully.",
+            notification: {
+                ...newNotification,
+                _id: result.insertedId
+            }
+        });
+
+    } catch (error) {
+        console.error("Create Notification Error:", error);
+
+        res.status(500).send({
+            message: "Failed to create notification."
+        });
+    }
+});
+
+
+// Mark a single notification as read
+app.patch('/notifications/:id/read', verifyFirebaseToken, async (req, res) => {
+    try {
+        const firebaseUid = req.user.uid;
+        const { id } = req.params;
+
+        if (!ObjectId.isValid(id)) {
+            return res.status(400).send({
+                message: "Invalid notification ID."
+            });
+        }
+
+        const result = await notificationsCollection.updateOne(
+            {
+                _id: new ObjectId(id),
+                userId: firebaseUid
+            },
+            {
+                $set: { read: true }
+            }
+        );
+
+        if (result.matchedCount === 0) {
+            return res.status(404).send({
+                message: "Notification not found."
+            });
+        }
+
+        res.status(200).send({
+            message: "Notification marked as read."
+        });
+
+    } catch (error) {
+        console.error("Mark Notification Read Error:", error);
+
+        res.status(500).send({
+            message: "Failed to update notification."
+        });
+    }
+});
+
+
+// Mark all logged-in user's notifications as read
+app.patch('/notifications/read-all', verifyFirebaseToken, async (req, res) => {
+    try {
+        const firebaseUid = req.user.uid;
+
+        await notificationsCollection.updateMany(
+            {
+                userId: firebaseUid,
+                read: false
+            },
+            {
+                $set: { read: true }
+            }
+        );
+
+        res.status(200).send({
+            message: "All notifications marked as read."
+        });
+
+    } catch (error) {
+        console.error("Mark All Notifications Read Error:", error);
+
+        res.status(500).send({
+            message: "Failed to update notifications."
+        });
+    }
+});
+
+
+// Delete all logged-in user's notifications
+app.delete('/notifications', verifyFirebaseToken, async (req, res) => {
+    try {
+        const firebaseUid = req.user.uid;
+
+        await notificationsCollection.deleteMany({
+            userId: firebaseUid
+        });
+
+        res.status(200).send({
+            message: "All notifications deleted successfully."
+        });
+
+    } catch (error) {
+        console.error("Delete Notifications Error:", error);
+
+        res.status(500).send({
+            message: "Failed to delete notifications."
+        });
+    }
+});
    
 
     // Protected Route - Get Logged-in User Information
@@ -262,6 +1159,133 @@ async function connectToMongoDB() {
 
         res.status(500).send({
             message: "Failed to get user information."
+        });
+    }
+});
+
+// Change Transaction PIN API
+app.patch('/change-pin', verifyFirebaseToken, async (req, res) => {
+    try {
+        const { oldPin, newPin, confirmPin } = req.body;
+        const firebaseUid = req.user.uid;
+
+        // 1. Validate old PIN
+        if (!/^\d{4}$/.test(String(oldPin || ''))) {
+            return res.status(400).send({
+                message: 'Please enter a valid 4-digit current PIN.'
+            });
+        }
+
+        // 2. Validate new PIN
+        if (!/^\d{4}$/.test(String(newPin || ''))) {
+            return res.status(400).send({
+                message: 'New PIN must be exactly 4 digits.'
+            });
+        }
+
+        // 3. Confirm new PIN
+        if (newPin !== confirmPin) {
+            return res.status(400).send({
+                message: 'New PIN and confirmation do not match.'
+            });
+        }
+
+        // 4. Prevent using the same PIN
+        if (oldPin === newPin) {
+            return res.status(400).send({
+                message: 'New PIN must be different from your current PIN.'
+            });
+        }
+
+        // 5. Find active customer
+        const user = await usersCollection.findOne({
+            firebaseUid,
+            role: 'user',
+            status: 'active'
+        });
+
+        if (!user) {
+            return res.status(404).send({
+                message: 'Active customer account not found.'
+            });
+        }
+
+        // 6. Check existing PIN configuration
+        if (
+            !user.transactionPinHash ||
+            !user.transactionPinSalt ||
+            !/^[a-f0-9]{128}$/i.test(user.transactionPinHash)
+        ) {
+            return res.status(400).send({
+                message: 'Transaction PIN is not configured correctly.'
+            });
+        }
+
+        // 7. Verify current PIN
+        const enteredPinHash = scryptSync(
+            oldPin,
+            user.transactionPinSalt,
+            64
+        );
+
+        const savedPinHash = Buffer.from(
+            user.transactionPinHash,
+            'hex'
+        );
+
+        if (
+            enteredPinHash.length !== savedPinHash.length ||
+            !timingSafeEqual(enteredPinHash, savedPinHash)
+        ) {
+            return res.status(401).send({
+                message: 'Incorrect current PIN.'
+            });
+        }
+
+        // 8. Generate a new salt and hash
+        const newPinSalt = randomBytes(16).toString('hex');
+
+        const newPinHash = scryptSync(
+            newPin,
+            newPinSalt,
+            64
+        ).toString('hex');
+
+        // 9. Update MongoDB
+        const result = await usersCollection.updateOne(
+            {
+                _id: user._id,
+                transactionPinHash: user.transactionPinHash,
+                transactionPinSalt: user.transactionPinSalt,
+                role: 'user',
+                status: 'active'
+            },
+            {
+                $set: {
+                    transactionPinHash: newPinHash,
+                    transactionPinSalt: newPinSalt,
+                    updatedAt: new Date()
+                }
+            }
+        );
+
+        if (result.modifiedCount !== 1) {
+            return res.status(409).send({
+                message: 'PIN could not be updated. Please try again.'
+            });
+        }
+
+        // 10. Success response
+        return res.status(200).send({
+            success: true,
+            message: 'Transaction PIN changed successfully.'
+        });
+
+    } catch (error) {
+        console.error('Change PIN Error:', error);
+
+        return res.status(500).send({
+            message: 'Failed to change transaction PIN.'
         });
     }
 });
@@ -500,24 +1524,28 @@ async function connectToMongoDB() {
 
 
 
-
 // Admin: Get All Registered Users
+
 app.get('/admin/users',
     verifyFirebaseToken,
     verifyAdmin,
     async (req, res) => {
         try {
-            const users = await usersCollection
-                .find(
-                    { role: "user" },
-                    {
-                        projection: {
-                            firebaseUid: 0
+            const [users, totalWallets] = await Promise.all([
+                usersCollection
+                    .find(
+                        { role: "user" },
+                        {
+                            projection: {
+                                firebaseUid: 0
+                            }
                         }
-                    }
-                )
-                .sort({ createdAt: -1 })
-                .toArray();
+                    )
+                    .sort({ createdAt: -1 })
+                    .toArray(),
+
+                walletsCollection.countDocuments({})
+            ]);
 
             const formattedUsers = users.map((user) => ({
                 _id: user._id,
@@ -531,6 +1559,7 @@ app.get('/admin/users',
             res.status(200).send({
                 message: "Users fetched successfully",
                 totalUsers: formattedUsers.length,
+                totalWallets,
                 users: formattedUsers
             });
 
@@ -543,7 +1572,6 @@ app.get('/admin/users',
         }
     }
 );
-
 
 
 // Admin: Update User Status
@@ -602,7 +1630,6 @@ app.get('/admin/users',
     }
   }
 );
-
 
 
     // Admin: Create Bank Account
@@ -794,6 +1821,156 @@ app.get('/admin/users',
     );
 
 
+   // Create New Agent API
+
+    app.post('/admin/agents', verifyFirebaseToken, verifyAdmin, async (req, res) => {
+        try {
+        const { name, phoneNumber } = req.body;
+
+        const cleanName =
+            typeof name === 'string' ? name.trim() : '';
+
+        const cleanPhone =
+            typeof phoneNumber === 'string'
+                ? phoneNumber.trim()
+                : '';
+
+        // 1. Validate name
+        if (cleanName.length < 2 || cleanName.length > 80) {
+            return res.status(400).send({
+                message: "Agent name must be between 2 and 80 characters."
+            });
+        }
+
+        // 2. Validate Bangladesh mobile number
+        if (!/^01[3-9]\d{8}$/.test(cleanPhone)) {
+            return res.status(400).send({
+                message: "Enter a valid 11-digit Bangladeshi mobile number."
+            });
+        }
+
+        // 3. Check duplicate agent number
+        const existingAgent = await agentsCollection.findOne({
+            phoneNumber: cleanPhone
+        });
+
+        if (existingAgent) {
+            return res.status(409).send({
+                message: "An agent with this mobile number already exists."
+            });
+        }
+
+        // 4. Create agent
+        const agentData = {
+            name: cleanName,
+            phoneNumber: cleanPhone,
+            status: "active",
+            createdAt: new Date(),
+            updatedAt: new Date()
+        };
+
+        const result = await agentsCollection.insertOne(agentData);
+
+        res.status(201).send({
+            message: "Agent created successfully.",
+            agent: {
+                _id: result.insertedId,
+                ...agentData
+            }
+        });
+
+    } catch (error) {
+        console.error("Create Agent Error:", error);
+
+        if (error.code === 11000) {
+            return res.status(409).send({
+                message: "This agent mobile number already exists."
+            });
+        }
+
+        res.status(500).send({
+            message: "Failed to create agent."
+        });
+    }
+});
+
+
+    // Get All Agents API
+    
+    app.get('/admin/agents', verifyFirebaseToken, verifyAdmin, async (req, res) => {
+        try {
+        const agents = await agentsCollection
+            .find({})
+            .sort({ createdAt: -1 })
+            .toArray();
+
+        res.status(200).send({
+            totalAgents: agents.length,
+            agents
+        });
+
+    } catch (error) {
+        console.error("Get Agents Error:", error);
+
+        res.status(500).send({
+            message: "Failed to fetch agents."
+        });
+    }
+});
+
+
+// Update Agent Status API
+app.patch('/admin/agents/:phoneNumber/status', verifyFirebaseToken, verifyAdmin, async (req, res) => {
+    try {
+        const { phoneNumber } = req.params;
+        const { status } = req.body;
+
+        // 1. Validate status
+        if (!["active", "suspended"].includes(status)) {
+            return res.status(400).send({
+                message: "Status must be active or suspended."
+            });
+        }
+
+        // 2. Validate phone number
+        if (!/^01[3-9]\d{8}$/.test(phoneNumber)) {
+            return res.status(400).send({
+                message: "Invalid agent mobile number."
+            });
+        }
+
+        // 3. Update agent
+        const result = await agentsCollection.updateOne(
+            { phoneNumber },
+            {
+                $set: {
+                    status,
+                    updatedAt: new Date()
+                }
+            }
+        );
+
+        if (result.matchedCount === 0) {
+            return res.status(404).send({
+                message: "Agent not found."
+            });
+        }
+
+        res.status(200).send({
+            message: `Agent ${status} successfully.`,
+            status
+        });
+
+    } catch (error) {
+        console.error("Update Agent Status Error:", error);
+
+        res.status(500).send({
+            message: "Failed to update agent status."
+        });
+    }
+});
+
+
     // Admin: Get All Transactions
     app.get( '/admin/transactions',
         verifyFirebaseToken,
@@ -944,12 +2121,13 @@ app.get('/admin/users',
         }
 
         // 8. Prevent sending money to own account
-        if (
+            if (
             senderAccount._id.toString() ===
-            receiverAccount._id.toString()
+                receiverAccount._id.toString() ||
+            receiverAccount.linkedUserId === firebaseUid
         ) {
             return res.status(400).send({
-                message: "You cannot transfer money to your own account."
+                message: "You cannot send money to your own bank account. Use Add Money or Transfer to Bank instead."
             });
         }
 
@@ -1114,27 +2292,26 @@ app.get('/admin/users',
 });
 
 
-// Bank-to-Wallet Transfer API
+   // Bank-to-Wallet Transfer API
 
-     app.post('/bank-to-wallet-transfer', verifyFirebaseToken, async (req, res) => {
-         const session = client.startSession();
+app.post('/bank-to-wallet-transfer', verifyFirebaseToken, async (req, res) => {
+    const session = client.startSession();
 
-           try {
-              const {
-                receiverPhoneNumber,
-                amount,
-                transactionPin,
-                description
-            } = req.body;
+    try {
+        const {
+            receiverPhoneNumber,
+            amount,
+            transactionPin,
+            description
+        } = req.body;
 
-            const firebaseUid = req.user.uid;
+        const firebaseUid = req.user.uid;
 
         // 1. Normalize and validate receiver phone number
         let receiverPhone = String(receiverPhoneNumber || "")
             .trim()
             .replace(/[\s-]/g, "");
 
-        // Convert Bangladesh local number to Firebase E.164 format
         if (/^01[3-9]\d{8}$/.test(receiverPhone)) {
             receiverPhone = "+880" + receiverPhone.slice(1);
         } else if (/^8801[3-9]\d{8}$/.test(receiverPhone)) {
@@ -1239,10 +2416,10 @@ app.get('/admin/users',
             });
         }
 
-        // 8. Prevent transfer to own wallet
+        // 8. Prevent self-transfer
         if (receiverWallet.userId === firebaseUid) {
             return res.status(400).send({
-                message: "You cannot transfer money to your own wallet."
+                message: "You cannot send money to your own wallet. Use Add Money instead."
             });
         }
 
@@ -1259,7 +2436,14 @@ app.get('/admin/users',
             });
         }
 
-        // 10. Check sender bank balance
+        // 10. Prepare account details
+        const fromAccount =
+            `Bank Account (${senderAccount.accountNumber})`;
+
+        const toAccount =
+            `UnityPay Wallet (${receiverWallet.phoneNumber})`;
+
+        // 11. Check sender bank balance
         if (
             !Number.isFinite(Number(senderAccount.balance)) ||
             Number(senderAccount.balance) < transferAmount
@@ -1269,7 +2453,7 @@ app.get('/admin/users',
             });
         }
 
-        // 11. Prepare transaction data
+        // 12. Prepare transaction data
         const transferId = randomBytes(12).toString("hex");
         const now = new Date();
 
@@ -1280,7 +2464,7 @@ app.get('/admin/users',
 
         let transactionId;
 
-        // 12. Atomic balance update
+        // 13. Atomic balance update
         await session.withTransaction(async () => {
 
             // Debit sender bank account
@@ -1350,6 +2534,9 @@ app.get('/admin/users',
                 receiverPhoneNumber: receiverWallet.phoneNumber,
                 receiverName: receiverWallet.name,
 
+                fromAccount,
+                toAccount,
+
                 type: "bank_to_wallet",
                 amount: transferAmount,
                 description: cleanDescription,
@@ -1368,7 +2555,7 @@ app.get('/admin/users',
             transactionId = transactionResult.insertedId;
         });
 
-        // 13. Success response
+        // 14. Success response
         res.status(200).send({
             message: "Money transferred to wallet successfully.",
             transaction: {
@@ -1376,9 +2563,14 @@ app.get('/admin/users',
                 transferId,
                 type: "bank_to_wallet",
                 amount: transferAmount,
+
+                fromAccount,
+                toAccount,
+
                 senderAccountNumber: senderAccount.accountNumber,
                 receiverPhoneNumber: receiverWallet.phoneNumber,
                 receiverName: receiverWallet.name,
+
                 status: "completed",
                 createdAt: now
             }
@@ -1408,16 +2600,16 @@ app.get('/admin/users',
       // Wallet-to-Bank Transfer API
 
 
-        app.post('/wallet-to-bank-transfer', verifyFirebaseToken, async (req, res) => {
-            const session = client.startSession();
+app.post('/wallet-to-bank-transfer', verifyFirebaseToken, async (req, res) => {
+    const session = client.startSession();
 
-            try {
-                const {
-                    receiverAccountNumber,
-                    amount,
-                    transactionPin,
-                    description
-                } = req.body;
+    try {
+        const {
+            receiverAccountNumber,
+            amount,
+            transactionPin,
+            description
+        } = req.body;
 
         const firebaseUid = req.user.uid;
 
@@ -1521,10 +2713,10 @@ app.get('/admin/users',
             });
         }
 
-        // 8. Prevent transfer to own bank account
+        // 8. Prevent sending money to own bank account
         if (receiverAccount.linkedUserId === firebaseUid) {
             return res.status(400).send({
-                message: "You cannot transfer money to your own bank account."
+                message: "You cannot send money to your own bank account. Use Transfer to Bank instead."
             });
         }
 
@@ -1559,6 +2751,12 @@ app.get('/admin/users',
             typeof description === "string"
                 ? description.trim().slice(0, 150)
                 : "";
+
+        const fromAccount =
+            `UnityPay Wallet (${senderWallet.phoneNumber})`;
+
+        const toAccount =
+            `Bank Account (${receiverAccount.accountNumber})`;
 
         let transactionId;
 
@@ -1632,6 +2830,9 @@ app.get('/admin/users',
                 receiverAccountNumber: receiverAccount.accountNumber,
                 receiverName: receiverUser.name,
 
+                fromAccount,
+                toAccount,
+
                 type: "wallet_to_bank",
                 amount: transferAmount,
                 description: cleanDescription,
@@ -1650,6 +2851,10 @@ app.get('/admin/users',
             transactionId = transactionResult.insertedId;
         });
 
+        console.log("Wallet-to-Bank Transaction Saved:", {
+            transactionId
+        });
+
         // 13. Success response
         res.status(200).send({
             message: "Money transferred to bank account successfully.",
@@ -1661,6 +2866,8 @@ app.get('/admin/users',
                 senderPhoneNumber: senderWallet.phoneNumber,
                 receiverAccountNumber: receiverAccount.accountNumber,
                 receiverName: receiverUser.name,
+                fromAccount,
+                toAccount,
                 status: "completed",
                 createdAt: now
             }
@@ -1685,6 +2892,7 @@ app.get('/admin/users',
         await session.endSession();
     }
 });
+
 
     // Wallet-to-Wallet Trasnfer API
 
@@ -1808,13 +3016,16 @@ app.get('/admin/users',
         }
 
         // 8. Prevent self transfer
-        if (receiverWallet.userId === firebaseUid) {
-            return res.status(400).send({
-                message: "You cannot transfer money to your own wallet."
-            });
-        }
+            if (
+                receiverWallet.userId === firebaseUid ||
+                receiverWallet._id.toString() === senderWallet._id.toString()
+            ) {
+                return res.status(400).send({
+                    message: "You cannot send money to your own wallet. Use Add Money instead."
+                });
+            }
 
-        // 9. Verify receiver user
+         // 9. Verify receiver user
         const receiverUser = await usersCollection.findOne({
             firebaseUid: receiverWallet.userId,
             role: "user",
@@ -1974,14 +3185,1259 @@ app.get('/admin/users',
 });
 
 
+    // Add Money bank-to-own-wallet API
+
+    app.post('/add-money', verifyFirebaseToken, async (req, res) => {
+       const session = client.startSession();
+
+     try {
+        const {
+            amount,
+            transactionPin,
+            description
+        } = req.body;
+
+        const firebaseUid = req.user.uid;
+
+        // 1. Validate amount
+        const transferAmount = Number(amount);
+
+        if (
+            !Number.isFinite(transferAmount) ||
+            transferAmount <= 0 ||
+            Math.abs(
+                transferAmount * 100 -
+                Math.round(transferAmount * 100)
+            ) > 0.000001
+        ) {
+            return res.status(400).send({
+                message: "Enter a valid amount with maximum 2 decimal places."
+            });
+        }
+
+        // 2. Validate transaction PIN
+        if (!/^\d{4}$/.test(String(transactionPin || ""))) {
+            return res.status(400).send({
+                message: "Transaction PIN must be exactly 4 digits."
+            });
+        }
+
+        // 3. Find current user
+        const user = await usersCollection.findOne({
+            firebaseUid,
+            role: "user",
+            status: "active"
+        });
+
+        if (!user) {
+            return res.status(403).send({
+                message: "Your customer account is not active or registered."
+            });
+        }
+
+        // 4. Verify transaction PIN
+        if (
+            !user.transactionPinHash ||
+            !user.transactionPinSalt ||
+            !/^[a-f0-9]{128}$/i.test(user.transactionPinHash)
+        ) {
+            return res.status(400).send({
+                message: "Transaction PIN is not configured correctly."
+            });
+        }
+
+        const enteredPinHash = scryptSync(
+            transactionPin,
+            user.transactionPinSalt,
+            64
+        );
+
+        const savedPinHash = Buffer.from(
+            user.transactionPinHash,
+            "hex"
+        );
+
+        if (
+            enteredPinHash.length !== savedPinHash.length ||
+            !timingSafeEqual(enteredPinHash, savedPinHash)
+        ) {
+            return res.status(401).send({
+                message: "Incorrect transaction PIN."
+            });
+        }
+
+        // 5. Find user's own bank account
+        const bankAccount = await accountsCollection.findOne({
+            _id: user.accountId,
+            linkedUserId: firebaseUid,
+            status: "active"
+        });
+
+        if (!bankAccount) {
+            return res.status(404).send({
+                message: "Your active bank account was not found."
+            });
+        }
+
+        // 6. Find user's own wallet
+        const wallet = await walletsCollection.findOne({
+            userId: firebaseUid,
+            status: "active"
+        });
+
+        if (!wallet) {
+            return res.status(404).send({
+                message: "Your active UnityPay wallet was not found."
+            });
+        }
+
+        // 7. Check bank balance
+        if (
+            !Number.isFinite(Number(bankAccount.balance)) ||
+            Number(bankAccount.balance) < transferAmount
+        ) {
+            return res.status(400).send({
+                message: "Insufficient bank account balance."
+            });
+        }
+
+        // 8. Prepare transaction data
+        const transferId = randomBytes(12).toString("hex");
+        const now = new Date();
+
+        const cleanDescription =
+            typeof description === "string"
+                ? description.trim().slice(0, 150)
+                : "Add Money to Wallet";
+
+        const fromAccount =
+            `Bank Account (${bankAccount.accountNumber})`;
+
+        const toAccount =
+            `UnityPay Wallet (${wallet.phoneNumber})`;
+
+        let transactionId;
+
+        // 9. Atomic balance update
+        await session.withTransaction(async () => {
+
+            // Debit user's bank account
+            const debitResult = await accountsCollection.updateOne(
+                {
+                    _id: bankAccount._id,
+                    linkedUserId: firebaseUid,
+                    status: "active",
+                    balance: { $gte: transferAmount }
+                },
+                {
+                    $inc: {
+                        balance: -transferAmount
+                    },
+                    $set: {
+                        updatedAt: now
+                    }
+                },
+                { session }
+            );
+
+            if (debitResult.modifiedCount !== 1) {
+                const error = new Error(
+                    "Insufficient balance or bank account unavailable."
+                );
+                error.statusCode = 400;
+                throw error;
+            }
+
+            // Credit user's own wallet
+            const creditResult = await walletsCollection.updateOne(
+                {
+                    _id: wallet._id,
+                    userId: firebaseUid,
+                    status: "active"
+                },
+                {
+                    $inc: {
+                        balance: transferAmount
+                    },
+                    $set: {
+                        updatedAt: now
+                    }
+                },
+                { session }
+            );
+
+            if (creditResult.modifiedCount !== 1) {
+                const error = new Error(
+                    "Your wallet could not be credited."
+                );
+                error.statusCode = 400;
+                throw error;
+            }
+
+            // Save transaction record
+            const transactionData = {
+                transferId,
+
+                senderUserId: firebaseUid,
+                senderAccountId: bankAccount._id,
+                senderAccountNumber: bankAccount.accountNumber,
+                senderName: user.name,
+
+                receiverUserId: firebaseUid,
+                receiverWalletId: wallet._id,
+                receiverPhoneNumber: wallet.phoneNumber,
+                receiverName: wallet.name,
+
+                fromAccount,
+                toAccount,
+
+                type: "bank_to_wallet",
+                amount: transferAmount,
+                description: cleanDescription,
+
+                status: "completed",
+                createdAt: now,
+                updatedAt: now
+            };
+
+            const transactionResult =
+                await transactionsCollection.insertOne(
+                    transactionData,
+                    { session }
+                );
+
+            transactionId = transactionResult.insertedId;
+        });
+
+        // 10. Success response
+        res.status(200).send({
+            message: "Money added to your wallet successfully.",
+
+            transaction: {
+                _id: transactionId,
+                transferId,
+                type: "bank_to_wallet",
+                amount: transferAmount,
+                fromAccount,
+                toAccount,
+                status: "completed",
+                createdAt: now
+            }
+        });
+
+    } catch (error) {
+
+        console.error("Add Money Error:", error);
+
+        if (error.code === 11000) {
+            return res.status(409).send({
+                message: "Duplicate transaction detected."
+            });
+        }
+
+        res.status(error.statusCode || 500).send({
+            message: error.statusCode
+                ? error.message
+                : "Failed to add money to wallet."
+        });
+
+    } finally {
+        await session.endSession();
+    }
+});
+
+    // Add Money wallet-to-own-bank API
+
+    app.post('/wallet-to-own-bank', verifyFirebaseToken, async (req, res) => {
+        const session = client.startSession();
+
+        try {
+        const {
+            amount,
+            transactionPin,
+            description
+        } = req.body;
+
+        const firebaseUid = req.user.uid;
+
+        // 1. Validate amount
+        const transferAmount = Number(amount);
+
+        if (
+            !Number.isFinite(transferAmount) ||
+            transferAmount <= 0 ||
+            Math.abs(
+                transferAmount * 100 -
+                Math.round(transferAmount * 100)
+            ) > 0.000001
+        ) {
+            return res.status(400).send({
+                message: "Enter a valid amount with maximum 2 decimal places."
+            });
+        }
+
+        // 2. Validate transaction PIN
+        if (!/^\d{4}$/.test(String(transactionPin || ""))) {
+            return res.status(400).send({
+                message: "Transaction PIN must be exactly 4 digits."
+            });
+        }
+
+        // 3. Find current user
+        const user = await usersCollection.findOne({
+            firebaseUid,
+            role: "user",
+            status: "active"
+        });
+
+        if (!user) {
+            return res.status(403).send({
+                message: "Your customer account is not active or registered."
+            });
+        }
+
+        // 4. Verify transaction PIN
+        if (
+            !user.transactionPinHash ||
+            !user.transactionPinSalt ||
+            !/^[a-f0-9]{128}$/i.test(user.transactionPinHash)
+        ) {
+            return res.status(400).send({
+                message: "Transaction PIN is not configured correctly."
+            });
+        }
+
+        const enteredPinHash = scryptSync(
+            transactionPin,
+            user.transactionPinSalt,
+            64
+        );
+
+        const savedPinHash = Buffer.from(
+            user.transactionPinHash,
+            "hex"
+        );
+
+        if (
+            enteredPinHash.length !== savedPinHash.length ||
+            !timingSafeEqual(enteredPinHash, savedPinHash)
+        ) {
+            return res.status(401).send({
+                message: "Incorrect transaction PIN."
+            });
+        }
+
+        // 5. Find user's own active wallet
+        const wallet = await walletsCollection.findOne({
+            userId: firebaseUid,
+            status: "active"
+        });
+
+        if (!wallet) {
+            return res.status(404).send({
+                message: "Your active UnityPay wallet was not found."
+            });
+        }
+
+        // 6. Find user's own active bank account
+        const bankAccount = await accountsCollection.findOne({
+            _id: user.accountId,
+            linkedUserId: firebaseUid,
+            status: "active"
+        });
+
+        if (!bankAccount) {
+            return res.status(404).send({
+                message: "Your active bank account was not found."
+            });
+        }
+
+        // 7. Check wallet balance
+        if (
+            !Number.isFinite(Number(wallet.balance)) ||
+            Number(wallet.balance) < transferAmount
+        ) {
+            return res.status(400).send({
+                message: "Insufficient wallet balance."
+            });
+        }
+
+        // 8. Prepare transaction data
+        const transferId = randomBytes(12).toString("hex");
+        const now = new Date();
+
+        const cleanDescription =
+            typeof description === "string"
+                ? description.trim().slice(0, 150)
+                : "Transfer Money to Own Bank Account";
+
+        const fromAccount =
+            `UnityPay Wallet (${wallet.phoneNumber})`;
+
+        const toAccount =
+            `Bank Account (${bankAccount.accountNumber})`;
+
+        let transactionId;
+
+        // 9. Atomic balance update
+        await session.withTransaction(async () => {
+
+            // Debit user's own wallet
+            const debitResult = await walletsCollection.updateOne(
+                {
+                    _id: wallet._id,
+                    userId: firebaseUid,
+                    status: "active",
+                    balance: { $gte: transferAmount }
+                },
+                {
+                    $inc: {
+                        balance: -transferAmount
+                    },
+                    $set: {
+                        updatedAt: now
+                    }
+                },
+                { session }
+            );
+
+            if (debitResult.modifiedCount !== 1) {
+                const error = new Error(
+                    "Insufficient balance or wallet unavailable."
+                );
+                error.statusCode = 400;
+                throw error;
+            }
+
+            // Credit user's own bank account
+            const creditResult = await accountsCollection.updateOne(
+                {
+                    _id: bankAccount._id,
+                    linkedUserId: firebaseUid,
+                    status: "active"
+                },
+                {
+                    $inc: {
+                        balance: transferAmount
+                    },
+                    $set: {
+                        updatedAt: now
+                    }
+                },
+                { session }
+            );
+
+            if (creditResult.modifiedCount !== 1) {
+                const error = new Error(
+                    "Your bank account could not be credited."
+                );
+                error.statusCode = 400;
+                throw error;
+            }
+
+            // Save transaction record
+            const transactionData = {
+                transferId,
+
+                senderUserId: firebaseUid,
+                senderWalletId: wallet._id,
+                senderPhoneNumber: wallet.phoneNumber,
+                senderName: user.name,
+
+                receiverUserId: firebaseUid,
+                receiverAccountId: bankAccount._id,
+                receiverAccountNumber: bankAccount.accountNumber,
+                receiverName: user.name,
+
+                fromAccount,
+                toAccount,
+
+                type: "wallet_to_bank",
+                amount: transferAmount,
+                description: cleanDescription,
+
+                status: "completed",
+                createdAt: now,
+                updatedAt: now
+            };
+
+            const transactionResult =
+                await transactionsCollection.insertOne(
+                    transactionData,
+                    { session }
+                );
+
+            transactionId = transactionResult.insertedId;
+        });
+
+        // 10. Success response
+        res.status(200).send({
+            message: "Money transferred to your bank account successfully.",
+
+            transaction: {
+                _id: transactionId,
+                transferId,
+                type: "wallet_to_bank",
+                amount: transferAmount,
+                fromAccount,
+                toAccount,
+                status: "completed",
+                createdAt: now
+            }
+        });
+
+    } catch (error) {
+
+        console.error("Wallet-to-Own-Bank Error:", error);
+
+        if (error.code === 11000) {
+            return res.status(409).send({
+                message: "Duplicate transaction detected."
+            });
+        }
+
+        res.status(error.statusCode || 500).send({
+            message: error.statusCode
+                ? error.message
+                : "Failed to transfer money to bank account."
+        });
+
+    } finally {
+        await session.endSession();
+    }
+});
+
+
+    //  Cash Out API
+
+    app.post('/cash-out',verifyFirebaseToken,async (req, res) => {
+            const session = client.startSession();
+
+        try {
+            const {
+                receiverPhoneNumber,
+                amount,
+                transactionPin,
+                description
+            } = req.body;
+
+            const firebaseUid = req.user.uid;
+            const cashOutAmount = Number(amount);
+
+            // 1. Validate amount
+            if (
+                !Number.isFinite(cashOutAmount) ||
+                cashOutAmount <= 0 ||
+                !/^\d+(\.\d{1,2})?$/.test(String(amount))
+            ) {
+                return res.status(400).send({
+                    message: "Invalid cash out amount."
+                });
+            }
+
+            // 2. Validate PIN
+            if (!/^\d{4}$/.test(String(transactionPin || ""))) {
+                return res.status(400).send({
+                    message: "Please enter a valid 4-digit PIN."
+                });
+            }
+
+            // 3. Normalize BD phone number
+            let phone = String(receiverPhoneNumber || "")
+                .replace(/[\s-]/g, "");
+
+            if (phone.startsWith("+880")) {
+                phone = "0" + phone.slice(4);
+            } else if (phone.startsWith("880")) {
+                phone = "0" + phone.slice(3);
+            }
+
+            if (!/^01[3-9]\d{8}$/.test(phone)) {
+                return res.status(400).send({
+                    message: "Invalid agent mobile number."
+                });
+            }
+
+            // 4. Find customer
+            const sender = await usersCollection.findOne({
+                firebaseUid,
+                role: "user",
+                status: "active"
+            });
+
+            if (!sender) {
+                return res.status(404).send({
+                    message: "Active customer account not found."
+                });
+            }
+
+            // 5. Verify transaction PIN
+            if (
+                !sender.transactionPinHash ||
+                !sender.transactionPinSalt
+            ) {
+                return res.status(400).send({
+                    message: "Transaction PIN is not configured."
+                });
+            }
+
+            const hashedPin = scryptSync(
+                String(transactionPin),
+                sender.transactionPinSalt,
+                64
+            );
+
+            const storedPin = Buffer.from(
+                sender.transactionPinHash,
+                "hex"
+            );
+
+            if (
+                storedPin.length !== hashedPin.length ||
+                !timingSafeEqual(hashedPin, storedPin)
+            ) {
+                return res.status(401).send({
+                    message: "Incorrect transaction PIN."
+                });
+            }
+
+            // 6. Find active agent
+            const agent = await agentsCollection.findOne({
+                phoneNumber: phone,
+                status: "active"
+            });
+
+            if (!agent) {
+                return res.status(404).send({
+                    message: "Active agent not found."
+                });
+            }
+
+            let savedTransaction;
+
+            // 7. MongoDB transaction
+            await session.withTransaction(async () => {
+
+                const wallet = await walletsCollection.findOne(
+                    {
+                        userId: firebaseUid,
+                        status: "active"
+                    },
+                    { session }
+                );
+
+                if (!wallet) {
+                    throw new Error("Active wallet not found.");
+                }
+
+                if (Number(wallet.balance) < cashOutAmount) {
+                    throw new Error("Insufficient wallet balance.");
+                }
+
+                // Atomic wallet debit
+                const debitResult = await walletsCollection.updateOne(
+                    {
+                        _id: wallet._id,
+                        balance: { $gte: cashOutAmount },
+                        status: "active"
+                    },
+                    {
+                        $inc: {
+                            balance: -cashOutAmount
+                        },
+                        $set: {
+                            updatedAt: new Date()
+                        }
+                    },
+                    { session }
+                );
+
+                if (debitResult.modifiedCount !== 1) {
+                    throw new Error("Wallet balance update failed.");
+                }
+
+                const now = new Date();
+
+                const transaction = {
+                    transferId: `CO-${Date.now()}-${Math.floor(
+                        Math.random() * 10000
+                    )}`,
+
+                    senderUserId: firebaseUid,
+                    senderWalletId: wallet._id,
+                    senderPhoneNumber: wallet.phoneNumber,
+                    senderName: sender.name,
+
+                    receiverPhoneNumber: phone,
+                    receiverName: agent.name,
+                    receiverAgentId: agent._id,
+
+                    type: "cash_out",
+                    amount: cashOutAmount,
+
+                    description: description || "Agent Cash Out",
+
+                    fromAccount: "Virtual Wallet",
+                    toAccount: "Agent Cash Out",
+
+                    status: "completed",
+                    createdAt: now,
+                    updatedAt: now
+                };
+
+                const result = await transactionsCollection.insertOne(
+                    transaction,
+                    { session }
+                );
+
+                savedTransaction = {
+                    ...transaction,
+                    _id: result.insertedId
+                };
+            });
+
+            return res.status(200).send({
+                message: "Cash out successful.",
+                transaction: savedTransaction
+            });
+
+        } catch (error) {
+            console.error("Cash Out Error:", error);
+
+            const knownErrors = [
+                "Active wallet not found.",
+                "Insufficient wallet balance.",
+                "Wallet balance update failed."
+            ];
+
+            return res.status(
+                knownErrors.includes(error.message) ? 400 : 500
+            ).send({
+                message: knownErrors.includes(error.message)
+                    ? error.message
+                    : "Cash out failed. Please try again."
+            });
+
+        } finally {
+            await session.endSession();
+        }
+    }
+);
+
+    //  Mobile Recharge API
+
+    app.post('/mobile-recharge', verifyFirebaseToken, async (req, res) => {
+    const session = client.startSession();
+
+    try {
+        const {
+      receiverPhoneNumber,
+      amount,
+      transactionPin
+    } = req.body;
+
+    const firebaseUid = req.user.uid;
+
+    // 1. Validate phone number
+    let phone = String(receiverPhoneNumber || '').replace(/[\s-]/g, '');
+
+    if (phone.startsWith('+880')) {
+      phone = '0' + phone.slice(4);
+    } else if (phone.startsWith('880')) {
+      phone = '0' + phone.slice(3);
+    }
+
+    if (!/^01[3-9]\d{8}$/.test(phone)) {
+      return res.status(400).json({
+        message: 'Invalid Bangladeshi mobile number.'
+      });
+    }
+
+    // 2. Validate amount
+    const rechargeAmount = Number(amount);
+
+    if (
+      !Number.isFinite(rechargeAmount) ||
+      rechargeAmount <= 0 ||
+      Math.round(rechargeAmount * 100) !== rechargeAmount * 100
+    ) {
+      return res.status(400).json({
+        message: 'Invalid recharge amount.'
+      });
+    }
+
+    // 3. Validate transaction PIN format
+    if (!/^\d{4}$/.test(String(transactionPin || ''))) {
+      return res.status(400).json({
+        message: 'A valid 4-digit transaction PIN is required.'
+      });
+    }
+
+    // 4. Find active user
+    const user = await usersCollection.findOne({
+      firebaseUid,
+      role: 'user',
+      status: 'active'
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        message: 'Active user not found.'
+      });
+    }
+
+    // 5. Verify transaction PIN
+    const hashedPin = scryptSync(
+      String(transactionPin),
+      user.transactionPinSalt,
+      64
+    ).toString('hex');
+
+    const pinBuffer = Buffer.from(hashedPin, 'hex');
+    const storedPinBuffer = Buffer.from(
+      user.transactionPinHash,
+      'hex'
+    );
+
+    if (
+      pinBuffer.length !== storedPinBuffer.length ||
+      !timingSafeEqual(pinBuffer, storedPinBuffer)
+    ) {
+      return res.status(401).json({
+        message: 'Incorrect transaction PIN.'
+      });
+    }
+
+    let rechargeTransaction;
+
+    // 6. Deduct wallet balance and save transaction atomically
+    await session.withTransaction(async () => {
+      const wallet = await walletsCollection.findOne(
+        {
+          userId: firebaseUid,
+          status: 'active'
+        },
+        { session }
+      );
+
+      if (!wallet) {
+        throw new Error('WALLET_NOT_FOUND');
+      }
+
+      const debitResult = await walletsCollection.updateOne(
+        {
+          _id: wallet._id,
+          balance: { $gte: rechargeAmount },
+          status: 'active'
+        },
+        {
+          $inc: { balance: -rechargeAmount },
+          $set: { updatedAt: new Date() }
+        },
+        { session }
+      );
+
+      if (debitResult.modifiedCount !== 1) {
+        throw new Error('INSUFFICIENT_BALANCE');
+      }
+
+      const now = new Date();
+
+      rechargeTransaction = {
+        transferId: `RECHARGE-${Date.now()}`,
+        senderUserId: firebaseUid,
+        senderWalletId: wallet._id,
+        senderPhoneNumber: wallet.phoneNumber || '',
+        senderName: user.name || '',
+        receiverPhoneNumber: phone,
+        type: 'mobile_recharge',
+        amount: rechargeAmount,
+        description: 'Mobile Recharge',
+        fromAccount: 'Virtual Wallet',
+        toAccount: 'Mobile Recharge',
+        status: 'completed',
+        createdAt: now,
+        updatedAt: now
+      };
+
+      await transactionsCollection.insertOne(
+        rechargeTransaction,
+        { session }
+      );
+    });
+
+    return res.status(200).json({
+      message: 'Mobile recharge successful.',
+      transaction: rechargeTransaction
+    });
+
+  } catch (error) {
+    console.error('Mobile Recharge Error:', error);
+
+    if (error.message === 'WALLET_NOT_FOUND') {
+      return res.status(404).json({
+        message: 'Active wallet not found.'
+      });
+    }
+
+    if (error.message === 'INSUFFICIENT_BALANCE') {
+      return res.status(400).json({
+        message: 'Insufficient Virtual Wallet Balance.'
+      });
+    }
+
+    return res.status(500).json({
+      message: 'Mobile recharge failed.'
+    });
+
+  } finally {
+    await session.endSession();
+  }
+});
+
+    // Bill Inquiry API
+
+ app.post('/bill-inquiry', verifyFirebaseToken, async (req, res) => {
+  try {
+    const { provider, customerId, billingMonth } = req.body;
+
+    // 1. Validate input
+    if (!provider || !customerId || !billingMonth) {
+      return res.status(400).send({
+        success: false,
+        message: 'Provider, Customer ID and Billing Month are required.',
+      });
+    }
+
+    // 2. Find bill from MongoDB
+    const bill = await demoBillsCollection.findOne({
+      provider: provider.trim(),
+      customerId: customerId.trim(),
+      billingMonth: billingMonth.trim(),
+    });
+
+    // 3. Bill not found
+    if (!bill) {
+      return res.status(404).send({
+        success: false,
+        message: 'No bill found with the provided information.',
+      });
+    }
+
+    // 4. Already paid
+    return res.status(200).json({
+  success: true,
+  message: 'Bill found successfully.',
+  bill: {
+    billId: bill._id.toString(),
+    provider: bill.provider,
+    category: bill.category,
+    customerId: bill.customerId,
+    customerName: bill.customerName,
+    billingMonth: bill.billingMonth,
+    amount: bill.amount,
+    status: bill.status,
+  },
+});
+
+    // 5. Return bill details
+    return res.status(200).send({
+      success: true,
+      message: 'Bill found successfully.',
+      bill: {
+        billId: bill._id,
+        provider: bill.provider,
+        category: bill.category,
+        customerId: bill.customerId,
+        customerName: bill.customerName,
+        billingMonth: bill.billingMonth,
+        amount: bill.amount,
+        status: bill.status,
+      },
+    });
+
+  } catch (error) {
+    console.error('Bill Inquiry Error:', error);
+
+    return res.status(500).send({
+      success: false,
+      message: 'Failed to fetch bill information.',
+    });
+  }
+});
+
+    // Bill Payment API
+
+  app.post('/bill-payment', verifyFirebaseToken, async (req, res) => {
+    const session = client.startSession();
+
+  try {
+    const { billId, paymentSource, transactionPin } = req.body;
+    const firebaseUid = req.user.uid;
+
+    // 1. Validate input
+    if (!billId || !ObjectId.isValid(billId)) {
+      return res.status(400).send({
+        message: 'Invalid bill ID.',
+      });
+    }
+
+    if (!['Wallet', 'Bank Account'].includes(paymentSource)) {
+      return res.status(400).send({
+        message: 'Invalid payment source.',
+      });
+    }
+
+    if (!/^\d{4}$/.test(String(transactionPin || ''))) {
+      return res.status(400).send({
+        message: 'Please enter a valid 4-digit PIN.',
+      });
+    }
+
+    // 2. Find active user
+    const user = await usersCollection.findOne({
+      firebaseUid,
+      role: 'user',
+      status: 'active',
+    });
+
+    if (!user) {
+      return res.status(404).send({
+        message: 'Active user not found.',
+      });
+    }
+
+    // 3. Verify transaction PIN
+    if (!user.transactionPinHash || !user.transactionPinSalt) {
+      return res.status(400).send({
+        message: 'Transaction PIN is not configured.',
+      });
+    }
+
+    const hashedPin = scryptSync(
+      String(transactionPin),
+      user.transactionPinSalt,
+      64
+    ).toString('hex');
+
+    const storedHash = Buffer.from(
+      user.transactionPinHash,
+      'hex'
+    );
+
+    const submittedHash = Buffer.from(hashedPin, 'hex');
+
+    if (
+      storedHash.length !== submittedHash.length ||
+      !timingSafeEqual(storedHash, submittedHash)
+    ) {
+      return res.status(400).send({
+        message: 'Incorrect transaction PIN.',
+      });
+    }
+
+    let completedTransaction = null;
+
+    // 4. Perform payment atomically
+    await session.withTransaction(async () => {
+      const bill = await demoBillsCollection.findOne(
+        { _id: new ObjectId(billId) },
+        { session }
+      );
+
+      if (!bill) {
+        throw new Error('BILL_NOT_FOUND');
+      }
+
+      if (bill.status !== 'unpaid') {
+        throw new Error('BILL_ALREADY_PAID');
+      }
+
+      const amount = Number(bill.amount);
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new Error('INVALID_BILL_AMOUNT');
+      }
+
+      const now = new Date();
+      let debitResult;
+
+      let senderAccountId = null;
+      let senderAccountNumber = null;
+      let senderWalletId = null;
+      let senderWalletNumber = null;
+
+      // 5. Wallet payment
+      if (paymentSource === 'Wallet') {
+        const wallet = await walletsCollection.findOne(
+          {
+            userId: firebaseUid,
+            status: 'active',
+          },
+          { session }
+        );
+
+        if (!wallet) {
+          throw new Error('WALLET_NOT_FOUND');
+        }
+
+        debitResult = await walletsCollection.updateOne(
+          {
+            _id: wallet._id,
+            userId: firebaseUid,
+            status: 'active',
+            balance: { $gte: amount },
+          },
+          {
+            $inc: { balance: -amount },
+            $set: { updatedAt: now },
+          },
+          { session }
+        );
+
+        senderWalletId = wallet._id;
+        senderWalletNumber = wallet.phoneNumber;
+      }
+
+      // 6. Bank Account payment
+      else if (paymentSource === 'Bank Account') {
+        const account = await accountsCollection.findOne(
+          {
+            _id: user.accountId,
+            linkedUserId: firebaseUid,
+            status: 'active',
+          },
+          { session }
+        );
+
+        if (!account) {
+          throw new Error('BANK_ACCOUNT_NOT_FOUND');
+        }
+
+        debitResult = await accountsCollection.updateOne(
+          {
+            _id: account._id,
+            linkedUserId: firebaseUid,
+            status: 'active',
+            balance: { $gte: amount },
+          },
+          {
+            $inc: { balance: -amount },
+            $set: { updatedAt: now },
+          },
+          { session }
+        );
+
+        senderAccountId = account._id;
+        senderAccountNumber = account.accountNumber;
+      }
+
+      if (!debitResult || debitResult.modifiedCount !== 1) {
+        throw new Error('INSUFFICIENT_BALANCE');
+      }
+
+      // 7. Mark bill as paid
+      const billUpdate = await demoBillsCollection.updateOne(
+        {
+          _id: bill._id,
+          status: 'unpaid',
+        },
+        {
+          $set: {
+            status: 'paid',
+            paidBy: firebaseUid,
+            paidAt: now,
+            paymentSource,
+          },
+        },
+        { session }
+      );
+
+      if (billUpdate.modifiedCount !== 1) {
+        throw new Error('BILL_ALREADY_PAID');
+      }
+
+      // 8. Create transaction record
+      const transferId = `BILL-${Date.now()}`;
+
+      const transaction = {
+        transferId,
+        senderUserId: firebaseUid,
+        senderAccountId,
+        senderAccountNumber,
+        senderWalletId,
+        senderWalletUserId: paymentSource === 'Wallet'
+          ? firebaseUid
+          : null,
+        senderWalletNumber,
+        senderName: user.name,
+
+        receiverName: bill.provider,
+        type: 'bill_payment',
+        category: 'Bill Payment',
+
+        amount,
+        description: `${bill.provider} bill payment - ${bill.billingMonth}`,
+
+        fromAccount: paymentSource,
+        toAccount: `${bill.provider} Bill Payment`,
+
+        billId: bill._id,
+        billProvider: bill.provider,
+        billCustomerId: bill.customerId,
+        billingMonth: bill.billingMonth,
+
+        status: 'completed',
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      const transactionResult = await transactionsCollection.insertOne(
+        transaction,
+        { session }
+      );
+
+      completedTransaction = {
+        _id: transactionResult.insertedId,
+        ...transaction,
+      };
+    });
+
+    return res.status(200).send({
+      message: 'Bill payment successful!',
+      transaction: completedTransaction,
+    });
+
+  } catch (error) {
+    console.error('Bill Payment Error:', error);
+
+    const errorMessages = {
+      BILL_NOT_FOUND: [404, 'Bill not found.'],
+      BILL_ALREADY_PAID: [400, 'This bill has already been paid.'],
+      INVALID_BILL_AMOUNT: [400, 'Invalid bill amount.'],
+      WALLET_NOT_FOUND: [404, 'Active wallet not found.'],
+      BANK_ACCOUNT_NOT_FOUND: [404, 'Active bank account not found.'],
+      INSUFFICIENT_BALANCE: [400, 'Insufficient balance.'],
+    };
+
+    const [statusCode, message] = errorMessages[error.message] || [
+      500,
+      'Bill payment failed. Please try again.',
+    ];
+
+    return res.status(statusCode).send({ message });
+
+  } finally {
+    await session.endSession();
+  }
+});
 
 
     // Get Logged-in User Transaction History API
 
-
-    app.get('/transactions', verifyFirebaseToken, async (req, res) => {
-        try {
-            const firebaseUid = req.user.uid;
+app.get('/transactions', verifyFirebaseToken, async (req, res) => {
+    try {
+        const firebaseUid = req.user.uid;
 
         // 1. Find logged-in user
         const userData = await usersCollection.findOne({
@@ -2019,7 +4475,6 @@ app.get('/admin/users',
             );
         }
 
-        // No bank account or wallet
         if (conditions.length === 0) {
             return res.status(200).send({
                 message: "No transaction history found.",
@@ -2029,9 +4484,7 @@ app.get('/admin/users',
 
         // 4. Fetch transactions
         const transactionRecords = await transactionsCollection
-            .find({
-                $or: conditions
-            })
+            .find({ $or: conditions })
             .sort({ createdAt: -1 })
             .toArray();
 
@@ -2070,9 +4523,7 @@ app.get('/admin/users',
 
                 case "bank_to_wallet":
                     category = "Bank → Wallet Transfer";
-                    source = isBankSender
-                        ? "Bank Account"
-                        : "Wallet";
+                    source = isBankSender ? "Bank Account" : "Wallet";
                     name = isSender
                         ? transaction.receiverName
                         : transaction.senderName;
@@ -2080,41 +4531,96 @@ app.get('/admin/users',
 
                 case "wallet_to_bank":
                     category = "Wallet → Bank Transfer";
-                    source = isWalletSender
-                        ? "Wallet"
-                        : "Bank Account";
+                    source = isWalletSender ? "Wallet" : "Bank Account";
                     name = isSender
                         ? transaction.receiverName
                         : transaction.senderName;
                     break;
 
-                    case "wallet_to_wallet":
+                case "wallet_to_wallet":
                     category = "Wallet → Wallet Transfer";
                     source = "Wallet";
-
                     name = isSender
                         ? transaction.receiverName
                         : transaction.senderName;
                     break;
 
-                    case "deposit":
+                case "deposit":
                     category = `${transaction.planType || "Term"} Deposit`;
                     source = transaction.debitSource || "Bank Account";
                     name = "UnityPay Deposit";
                     break;
 
-                    case 'profit_credit':
-                    category = 'Deposit Profit';
-                    source = transaction.debitSource || 'Bank Account';
-                    name = 'UnityPay Deposit';
+                case "profit_credit":
+                    category = "Deposit Profit";
+                    source = transaction.debitSource || "Bank Account";
+                    name = "UnityPay Deposit";
                     break;
 
+               case "mobile_recharge":
+                    category = "Mobile Recharge";
+                    source = "Wallet";
+                    name = transaction.receiverPhoneNumber
+                        ? `Mobile Recharge (${transaction.receiverPhoneNumber})`
+                        : "Mobile Recharge";
+                    break;
+                    case "bill_payment":
+                    category = "Bill Payment";
+                    source = transaction.fromAccount || "Wallet";
+                    name = transaction.billProvider
+                        ? `${transaction.billProvider} Bill Payment`
+                        : "Bill Payment";
+                    break;
 
-                    default:
+                default:
                     category = transaction.type || "Transfer";
                     name = isSender
                         ? transaction.receiverName
                         : transaction.senderName;
+            }
+
+            // 6. From and To account information
+            let fromAccount = transaction.fromAccount || "";
+            let toAccount = transaction.toAccount || "";
+
+            if (transaction.type === "bank_to_wallet") {
+                fromAccount ||= `Bank Account${transaction.senderAccountNumber
+                    ? ` (${transaction.senderAccountNumber})`
+                    : ""}`;
+
+                toAccount ||= `UnityPay Wallet${transaction.receiverPhoneNumber
+                    ? ` (${transaction.receiverPhoneNumber})`
+                    : ""}`;
+            }
+
+            else if (transaction.type === "wallet_to_bank") {
+                fromAccount ||= `UnityPay Wallet${transaction.senderPhoneNumber
+                    ? ` (${transaction.senderPhoneNumber})`
+                    : ""}`;
+
+                toAccount ||= `Bank Account${transaction.receiverAccountNumber
+                    ? ` (${transaction.receiverAccountNumber})`
+                    : ""}`;
+            }
+
+            else if (transaction.type === "bank_transfer") {
+                fromAccount ||= `Bank Account${transaction.senderAccountNumber
+                    ? ` (${transaction.senderAccountNumber})`
+                    : ""}`;
+
+                toAccount ||= `Bank Account${transaction.receiverAccountNumber
+                    ? ` (${transaction.receiverAccountNumber})`
+                    : ""}`;
+            }
+
+            else if (transaction.type === "wallet_to_wallet") {
+                fromAccount ||= `UnityPay Wallet${transaction.senderPhoneNumber
+                    ? ` (${transaction.senderPhoneNumber})`
+                    : ""}`;
+
+                toAccount ||= `UnityPay Wallet${transaction.receiverPhoneNumber
+                    ? ` (${transaction.receiverPhoneNumber})`
+                    : ""}`;
             }
 
             return {
@@ -2124,6 +4630,9 @@ app.get('/admin/users',
                 name,
                 category,
                 source,
+
+                fromAccount,
+                toAccount,
 
                 amount: transaction.amount,
 
@@ -2146,7 +4655,7 @@ app.get('/admin/users',
             };
         });
 
-        // 6. Send response
+        // 7. Send response
         res.status(200).send({
             message: "Transaction history fetched successfully.",
             totalTransactions: formattedTransactions.length,
@@ -2161,6 +4670,7 @@ app.get('/admin/users',
         });
     }
 });
+
 
 
 
@@ -3154,8 +5664,7 @@ app.post('/deposits/:id/claim-profit', verifyFirebaseToken, async (req, res) => 
 
 // GET ALL ADMIN NOTIFICATIONS
 
-    app.get(
-        '/admin/notifications',
+    app.get('/admin/notifications',
         verifyFirebaseToken,
         verifyAdmin,
         async (req, res) => {
@@ -3299,8 +5808,8 @@ app.post('/deposits/:id/claim-profit', verifyFirebaseToken, async (req, res) => 
 
 
 // MARK SINGLE NOTIFICATION AS READ
-app.patch(
-    '/admin/notifications/:eventId/read',
+
+app.patch('/admin/notifications/:eventId/read',
     verifyFirebaseToken,
     verifyAdmin,
     async (req, res) => {
@@ -3337,8 +5846,7 @@ app.patch(
 
 
 // MARK ALL NOTIFICATIONS AS READ
-app.patch(
-    '/admin/notifications/read-all',
+app.patch('/admin/notifications/read-all',
     verifyFirebaseToken,
     verifyAdmin,
     async (req, res) => {
