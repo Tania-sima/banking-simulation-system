@@ -9,6 +9,7 @@ import {
   ArrowUpRight,
   Plus,
   UserRoundCog,
+  UserRound,
   CreditCard,
   Receipt,
   CalendarDays,
@@ -48,6 +49,7 @@ const getTransactionType = (type) => {
     bank_to_wallet: "Bank to Wallet",
     wallet_to_bank: "Wallet to Bank",
     wallet_to_wallet: "Wallet Transfer",
+    cash_out: "Cash Out",
     deposit: "Deposit",
     profit_credit: "Deposit Profit",
     installment: "DPS Installment",
@@ -66,6 +68,9 @@ const AdminDashboard = () => {
   const [accounts, setAccounts] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [deposits, setDeposits] = useState([]);
+  const [agents, setAgents] = useState([]);
+
+  const [totalWallets, setTotalWallets] = useState(0);
 
   const [showCreateForm, setShowCreateForm] = useState(false);
 
@@ -85,17 +90,35 @@ const AdminDashboard = () => {
         accountsResponse,
         transactionsResponse,
         depositsResponse,
+        agentsResponse,
       ] = await Promise.all([
         api.get("/admin/users"),
         api.get("/admin/accounts"),
         api.get("/admin/transactions"),
         api.get("/admin/deposits"),
+        api.get("/admin/agents"),
       ]);
 
-      setUsers(usersResponse.data.users || []);
+      const usersData = usersResponse.data.users || [];
+
+      setUsers(usersData);
       setAccounts(accountsResponse.data.accounts || []);
       setTransactions(transactionsResponse.data.transactions || []);
       setDeposits(depositsResponse.data.deposits || []);
+      setAgents(agentsResponse.data.agents || []);
+
+      // Prefer backend-provided totalWallets.
+      // Fallback works only if wallet information exists in user objects.
+      const walletCount =
+        usersResponse.data.totalWallets ??
+        usersData.filter(
+          (user) =>
+            user.wallet ||
+            user.walletNumber ||
+            user.walletId
+        ).length;
+
+      setTotalWallets(Number(walletCount) || 0);
 
     } catch (err) {
       console.error("Admin Dashboard Error:", err);
@@ -197,6 +220,22 @@ const AdminDashboard = () => {
       bg: "bg-teal-50",
     },
     {
+      title: "Total Wallets",
+      value: formatNumber(totalWallets),
+      description: "Registered UnityPay wallets",
+      icon: Wallet,
+      color: "text-indigo-600",
+      bg: "bg-indigo-50",
+    },
+    {
+      title: "Total Agents",
+      value: formatNumber(agents.length),
+      description: "Registered cash-out agents",
+      icon: UserRound,
+      color: "text-pink-600",
+      bg: "bg-pink-50",
+    },
+    {
       title: "Transactions",
       value: formatNumber(transactions.length),
       description: "All recorded transactions",
@@ -208,7 +247,7 @@ const AdminDashboard = () => {
       title: "Total Deposits",
       value: formatCurrency(totalDepositAmount),
       description: "Approved deposit amount",
-      icon: Wallet,
+      icon: TrendingUp,
       color: "text-amber-600",
       bg: "bg-amber-50",
     },
@@ -238,6 +277,13 @@ const AdminDashboard = () => {
       path: "/admin/accounts",
     },
     {
+      title: "Manage Agents",
+      description: "Add and manage cash-out agents",
+      icon: UserRound,
+      color: "bg-pink-50 text-pink-700",
+      path: "/admin/agents",
+    },
+    {
       title: "Transactions",
       description: "Monitor all transactions",
       icon: Receipt,
@@ -260,6 +306,8 @@ const AdminDashboard = () => {
       </div>
     );
   }
+
+  
 
   return (
     <div className="w-full min-w-0 space-y-5 sm:space-y-6 lg:space-y-7">
@@ -309,7 +357,7 @@ const AdminDashboard = () => {
       )}
 
       {/* Statistics Cards */}
-      <div className="grid grid-cols-1 min-[480px]:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
+      <div className="grid grid-cols-1 min-[480px]:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4 lg:gap-5">
         {stats.map((item) => {
           const Icon = item.icon;
 
@@ -552,7 +600,7 @@ const AdminDashboard = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 min-[480px]:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-1 min-[480px]:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5 gap-3 sm:gap-4">
           {quickActions.map((action) => {
             const Icon = action.icon;
 

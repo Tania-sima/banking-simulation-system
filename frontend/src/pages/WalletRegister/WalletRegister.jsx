@@ -223,7 +223,6 @@ const WalletRegister = () => {
                 }
             );
 
-            console.log("Wallet Registration:", response.data);
 
             // Refresh profile after successful wallet creation
             try {

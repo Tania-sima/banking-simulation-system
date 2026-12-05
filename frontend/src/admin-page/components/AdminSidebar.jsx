@@ -10,6 +10,7 @@ import {
   X,
   ShieldCheck,
   ChevronRight,
+  UserRound,
 } from "lucide-react";
 import { UnityPayLogo } from "../../components/Navbar";
 
@@ -31,6 +32,11 @@ const menuItems = [
     icon: Landmark,
   },
   {
+  name: "Manage Agents",
+  path: "/admin/agents",
+  icon: UserRound,
+  },
+  {
     name: "Transactions",
     path: "/admin/transactions",
     icon: ArrowLeftRight,
@@ -40,6 +46,7 @@ const menuItems = [
     path: "/admin/deposits",
     icon: Wallet,
   },
+  
 ];
 
 const AdminSidebar = ({ isOpen, onClose }) => {

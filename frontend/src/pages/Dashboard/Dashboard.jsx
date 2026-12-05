@@ -18,28 +18,36 @@ import Beneficiaries from '../../dashboard/Beneficiaries';
 import { useBank } from '../../context/BankContext/BankContextProvider';
 import formatCurrency from '../../Utilities/formatCurrency';
 
-import { showWarning } from '../../Utilities/sweetAlert';
+import { showSuccess, showWarning } from '../../Utilities/sweetAlert';
+import Swal from 'sweetalert2';
+import SchedulePanel from '../../dashboard/SchedulePanel';
 
 const Dashboard = () => {
+
+  const [selectedDate, setSelectedDate] = React.useState(new Date());
   const navigate = useNavigate();
 
   const {
-    showBankBalance,
-    setShowBankBalance,
-    showWalletBalance,
-    setShowWalletBalance,
-    setActiveModal,
-    setSelectedCardDetails,
-    bankBalance,
-    walletBalance,
-    userProfile,
-    bankAccount,
-    wallet,
-    profileLoading,
-    profileError,
-    BENEFICIARY_ACCOUNTS,
-    handleSelectBeneficiary,
-  } = useBank();
+  showBankBalance,
+  setShowBankBalance,
+  showWalletBalance,
+  setShowWalletBalance,
+  setActiveModal,
+  setSelectedCardDetails,
+  bankBalance,
+  walletBalance,
+  userProfile,
+  bankAccount,
+  wallet,
+  profileLoading,
+  profileError,
+  BENEFICIARY_ACCOUNTS,
+  handleSelectBeneficiary,
+  deleteBeneficiary,
+  reminders,
+  handlePayScheduledBill,
+  deleteReminder,
+} = useBank();
 
   // Loading State
   if (profileLoading) {
@@ -66,6 +74,36 @@ const Dashboard = () => {
 
     setActiveModal(action);
   };
+
+  // Beneficiary Deletion Handler
+
+const handleDeleteBeneficiary = async (beneficiaryId) => {
+  const confirmation = await Swal.fire({
+    title: 'Are you sure?',
+    text: 'This beneficiary will be permanently deleted.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Yes, delete it',
+    cancelButtonText: 'Cancel',
+    confirmButtonColor: '#dc2626',
+  });
+
+  if (!confirmation.isConfirmed) return;
+
+  const result = await deleteBeneficiary(beneficiaryId);
+
+  if (result.success) {
+    showSuccess(
+      'Deleted!',
+      'Beneficiary has been deleted successfully.'
+    );
+  } else {
+    showWarning(
+      'Delete Failed',
+      result.message || 'Could not delete beneficiary.'
+    );
+  }
+};
 
   return (
     <div className="space-y-6">
@@ -347,9 +385,13 @@ const Dashboard = () => {
 
       {/* Beneficiaries */}
       <Beneficiaries
-        beneficiaries={BENEFICIARY_ACCOUNTS}
-        onSelectBeneficiary={handleSelectBeneficiary}
-      />
+      beneficiaries={BENEFICIARY_ACCOUNTS}
+      onSelectBeneficiary={handleSelectBeneficiary}
+      onAddBeneficiary={() => setActiveModal('beneficiary')}
+      onDeleteBeneficiary={handleDeleteBeneficiary}
+    />
+
+    
 
     </div>
   );

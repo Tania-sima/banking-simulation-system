@@ -36,7 +36,6 @@ const Login = () => {
 
             const token = await result.user.getIdToken();
 
-            console.log("Login successful");
             const response = await api.get("/protected",{
                 headers:{
                     Authorization:`Bearer ${token}`
@@ -44,8 +43,6 @@ const Login = () => {
             });
 
             
-
-            console.log("Logged in user:", result.user);
             await Swal.fire({
             icon: "success",
             title: "Login Successful!",
@@ -54,10 +51,8 @@ const Login = () => {
             timer: 1800,
             timerProgressBar: true
         });
-            
 
           const role = response.data.user?.role;
-          console.log("Logged in user role:", role);
 
             if (role === "admin") {
                 navigate("/admin", { replace: true });

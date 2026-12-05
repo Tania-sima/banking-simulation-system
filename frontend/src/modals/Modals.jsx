@@ -20,15 +20,31 @@ export default function Modals(
   selectedDate = new Date(),
   onExecuteTransaction, 
   onAddReminder,
+  editingReminder = null,
+  onUpdateReminder,
   onSaveProfile,
   depositInput,
   setDepositInput,
   onCreateDeposit,
+  onAddBeneficiary,
 
   
 }) {
-        const [isSubmitting, setIsSubmitting] = useState(false);
-  const submitLockRef = useRef(false);
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSavingReminder, setIsSavingReminder] = useState(false);
+
+const [beneficiaryInput, setBeneficiaryInput] = useState({
+  name: '',
+  accountNo: '',
+  channel: 'Wallet',
+  provider: 'bKash',
+});
+
+const [isSavingBeneficiary, setIsSavingBeneficiary] = useState(false);
+
+const submitLockRef = useRef(false);
+  
 
   const handleTransactionSubmit = async (e) => {
     e.preventDefault();
@@ -46,6 +62,53 @@ export default function Modals(
       setIsSubmitting(false);
     }
   };
+
+  const handleReminderSubmit = async (e) => {
+    e.preventDefault();
+
+    if (submitLockRef.current) return;
+
+    submitLockRef.current = true;
+    setIsSavingReminder(true);
+
+    try {
+      if (editingReminder) {
+        await onUpdateReminder?.(e, editingReminder);
+      } else {
+        await onAddReminder(e);
+      }
+    } finally {
+      submitLockRef.current = false;
+      setIsSavingReminder(false);
+    }
+  };
+
+  const handleBeneficiarySubmit = async (e) => {
+  e.preventDefault();
+
+  if (submitLockRef.current) return;
+
+  submitLockRef.current = true;
+  setIsSavingBeneficiary(true);
+
+  try {
+    const result = await onAddBeneficiary(beneficiaryInput);
+
+    if (result?.success) {
+      setBeneficiaryInput({
+        name: '',
+        accountNo: '',
+        channel: 'Wallet',
+        provider: 'bKash',
+      });
+
+      setActiveModal(null);
+    }
+  } finally {
+    submitLockRef.current = false;
+    setIsSavingBeneficiary(false);
+  }
+};
 
   return (
     <>
@@ -126,8 +189,9 @@ export default function Modals(
                 {activeModal === 'cashout' && 'Cash Out'}
                 {activeModal === 'recharge' && 'Mobile Recharge'}
                 {activeModal === 'bill' && 'Official Utility Bill Pay'}
-                {activeModal === 'reminder' && 'Create Payment Reminder'}
+                {activeModal === 'reminder' && (editingReminder ? 'Edit Payment Reminder' : 'Create Payment Reminder')}
                 {activeModal === 'deposit' && 'Create Deposit Request'}
+                {activeModal === 'beneficiary' && 'Add New Beneficiary'}
               </h3>
               <X className="w-5 h-5 text-slate-400 hover:text-slate-600 cursor-pointer" onClick={() => setActiveModal(null)} />
             </div>
@@ -241,68 +305,218 @@ export default function Modals(
     </form>
 )}
 
-
-            {/* ADD REMINDER FORM */}
-       {activeModal !== 'deposit' && (activeModal === 'reminder' ? (
-  <form onSubmit={onAddReminder} className="space-y-4">
-    <div className="bg-[#028090]/10 border border-[#028090]/20 rounded-xl px-3 py-2 text-xs text-[#0B2545] flex items-center justify-between">
-      <span className="font-semibold">Target Date:</span>
-      <span className="font-bold text-[#028090]">
-        {selectedDate.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
-      </span>
-    </div>
+{/* ADD BENEFICIARY FORM */}
+{activeModal === 'beneficiary' && (
+  <form onSubmit={handleBeneficiarySubmit} className="space-y-4">
 
     <div>
-      <label className="text-xs font-bold text-slate-600">Reminder Title</label>
-      <input 
-        type="text" 
-        required 
-        placeholder="e.g. WiFi Bill, Electricity, Tuition Fee" 
-        value={formInput.reminderTitle}
-        onChange={(e) => setFormInput({ ...formInput, reminderTitle: e.target.value })}
-        className="w-full mt-1 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-[#028090]" 
+      <label className="text-xs font-bold text-slate-600">
+        Beneficiary Name
+      </label>
+      <input
+        type="text"
+        required
+        placeholder="Enter full name"
+        value={beneficiaryInput.name}
+        onChange={(e) =>
+          setBeneficiaryInput({
+            ...beneficiaryInput,
+            name: e.target.value,
+          })
+        }
+        className="w-full mt-1 border border-slate-200 rounded-xl px-3 py-2.5 text-xs"
       />
     </div>
 
     <div>
-      <label className="text-xs font-bold text-slate-600">Category</label>
+      <label className="text-xs font-bold text-slate-600">
+        Account / Wallet Number
+      </label>
+      <input
+        type="text"
+        required
+        placeholder="Enter account or wallet number"
+        value={beneficiaryInput.accountNo}
+        onChange={(e) =>
+          setBeneficiaryInput({
+            ...beneficiaryInput,
+            accountNo: e.target.value,
+          })
+        }
+        className="w-full mt-1 border border-slate-200 rounded-xl px-3 py-2.5 text-xs"
+      />
+    </div>
+
+    <div>
+      <label className="text-xs font-bold text-slate-600">
+        Transfer Type
+      </label>
       <select
-        value={formInput.reminderCategory}
-        onChange={(e) => setFormInput({ ...formInput, reminderCategory: e.target.value })}
-        className="w-full mt-1 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-[#028090] bg-white"
+        value={beneficiaryInput.channel}
+        onChange={(e) =>
+          setBeneficiaryInput({
+            ...beneficiaryInput,
+            channel: e.target.value,
+            provider: e.target.value === 'Wallet' ? 'bKash' : 'Unity Pay',
+          })
+        }
+        className="w-full mt-1 border border-slate-200 rounded-xl px-3 py-2.5 text-xs bg-white"
       >
-        <option>Utility Bill</option>
-        <option>Internet Bill</option>
-        <option>Rent / Maintenance</option>
-        <option>Savings Contribution</option>
+        <option value="Wallet">Mobile Wallet</option>
+        <option value="Bank">Bank Account</option>
       </select>
     </div>
 
     <div>
-      <label className="text-xs font-bold text-slate-600">Amount (BDT)</label>
-      <input 
-        type="number" 
-        required 
-        placeholder="e.g. 1500" 
-        value={formInput.reminderAmount}
-        onChange={(e) => setFormInput({ ...formInput, reminderAmount: e.target.value })}
-        className="w-full mt-1 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-[#028090]" 
-      />
+      <label className="text-xs font-bold text-slate-600">
+        Provider
+      </label>
+      <select
+        value={beneficiaryInput.provider}
+        onChange={(e) =>
+          setBeneficiaryInput({
+            ...beneficiaryInput,
+            provider: e.target.value,
+          })
+        }
+        className="w-full mt-1 border border-slate-200 rounded-xl px-3 py-2.5 text-xs bg-white"
+      >
+        {beneficiaryInput.channel === 'Wallet' ? (
+          <>
+            <option value="Unity Pay">Unity Pay</option>          
+            <option value="bKash">bKash</option>
+            <option value="Nagad">Nagad</option>
+            <option value="Rocket">Rocket</option>
+          </>
+        ) : (
+          <>
+            <option value="Unity Pay">Unity Pay</option>
+            <option value="BRAC Bank">BRAC Bank</option>
+            <option value="City Bank">City Bank</option>
+            <option value="Eastern Bank">Eastern Bank</option>
+          </>
+        )}
+      </select>
     </div>
 
-    <div className="flex space-x-2 pt-2">
-      <button 
-        type="button" 
-        onClick={() => setActiveModal(null)} 
-        className="flex-1 bg-slate-100 text-slate-600 py-2.5 rounded-xl text-xs font-semibold cursor-pointer"
+    <div className="flex gap-2 pt-2">
+      <button
+        type="button"
+        onClick={() => setActiveModal(null)}
+        className="flex-1 bg-slate-100 text-slate-600 py-2.5 rounded-xl text-xs font-semibold"
       >
         Cancel
       </button>
-      <button 
-        type="submit" 
-        className="flex-1 bg-[#028090] text-white py-2.5 rounded-xl text-xs font-semibold cursor-pointer"
+
+      <button
+        type="submit"
+        disabled={isSavingBeneficiary}
+        className="flex-1 bg-[#028090] text-white py-2.5 rounded-xl text-xs font-semibold disabled:opacity-60"
       >
-        Save Reminder
+        {isSavingBeneficiary ? 'Saving...' : 'Save Beneficiary'}
+      </button>
+    </div>
+  </form>
+)}
+
+            {/* ADD REMINDER FORM */}
+       {activeModal !== 'deposit' &&
+ activeModal !== 'beneficiary' &&
+ (activeModal === 'reminder' ? (
+  <form onSubmit={handleReminderSubmit} className="space-y-4">
+    {/* Target Date */}
+    <div className="bg-[#028090]/10 border border-[#028090]/20 rounded-xl px-3 py-2 text-xs text-[#0B2545] flex items-center justify-between">
+      <span className="font-semibold">Target Date:</span>
+      <span className="font-bold text-[#028090]">
+        {new Date(editingReminder?.date || selectedDate).toLocaleDateString('en-US', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        })}
+      </span>
+    </div>
+
+    {/* Reminder Title */}
+    <div>
+      <label className="text-xs font-bold text-slate-600">Reminder Title</label>
+      <input
+        type="text"
+        required
+        maxLength={100}
+        placeholder="e.g. Electricity Bill, Loan Installment"
+        value={formInput.reminderTitle || ''}
+        onChange={(e) =>
+          setFormInput((prev) => ({ ...prev, reminderTitle: e.target.value }))
+        }
+        className="w-full mt-1 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-[#028090]"
+      />
+    </div>
+
+    {/* Reminder Type */}
+    <div>
+      <label className="text-xs font-bold text-slate-600">Reminder Type</label>
+      <select
+        required
+        value={formInput.reminderType || 'bill_payment'}
+        onChange={(e) =>
+          setFormInput((prev) => ({ ...prev, reminderType: e.target.value }))
+        }
+        className="w-full mt-1 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-[#028090] bg-white"
+      >
+        <option value="bill_payment">Bill Payment</option>
+        <option value="loan_installment">Loan Installment</option>
+        <option value="savings_deposit">Savings Deposit</option>
+        <option value="fund_transfer">Fund Transfer</option>
+      </select>
+    </div>
+
+    {/* Amount */}
+    <div>
+      <label className="text-xs font-bold text-slate-600">Amount (BDT)</label>
+      <input
+        type="number"
+        required
+        min="0.01"
+        step="0.01"
+        placeholder="e.g. 1500"
+        value={formInput.reminderAmount || ''}
+        onChange={(e) =>
+          setFormInput((prev) => ({ ...prev, reminderAmount: e.target.value }))
+        }
+        className="w-full mt-1 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-[#028090]"
+      />
+    </div>
+
+    {/* Reminder Time */}
+    <div>
+      <label className="text-xs font-bold text-slate-600">Reminder Time</label>
+      <input
+        type="time"
+        required
+        value={formInput.reminderTime || '09:00'}
+        onChange={(e) =>
+          setFormInput((prev) => ({ ...prev, reminderTime: e.target.value }))
+        }
+        className="w-full mt-1 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-[#028090] bg-white"
+      />
+    </div>
+
+    {/* Actions */}
+    <div className="flex space-x-2 pt-2">
+      <button
+        type="button"
+        onClick={() => setActiveModal(null)}
+        disabled={isSavingReminder}
+        className="flex-1 bg-slate-100 text-slate-600 py-2.5 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-60"
+      >
+        Cancel
+      </button>
+      <button
+        type="submit"
+        disabled={isSavingReminder}
+        className="flex-1 bg-[#028090] text-white py-2.5 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-60"
+      >
+        {isSavingReminder ? 'Saving...' : editingReminder ? 'Update Reminder' : 'Save Reminder'}
       </button>
     </div>
   </form>

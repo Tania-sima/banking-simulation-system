@@ -11,6 +11,8 @@ import {
   UserRound,
   ArrowDownLeft,
   ArrowUpRight,
+  Eye,
+  X,
 } from "lucide-react";
 
 import api from "../../services/api";
@@ -24,6 +26,7 @@ const ManageTransactions = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [typeFilter, setTypeFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [selectedTransaction, setSelectedTransaction] = useState(null);
 
   // Fetch all transactions
   const fetchTransactions = async (showAlert = true) => {
@@ -87,6 +90,8 @@ const ManageTransactions = () => {
       bank_to_wallet: "Bank to Wallet",
       wallet_to_bank: "Wallet to Bank",
       wallet_to_wallet: "Wallet to Wallet",
+      cash_out: "Cash Out",
+      add_money: "Add Money",
     };
 
     return types[type] || type || "Other";
@@ -135,6 +140,14 @@ const ManageTransactions = () => {
       transaction.receiverPhoneNumber ||
       "Unknown"
     );
+  };
+
+  // Safely format optional transaction details
+  const getDetailValue = (...values) => {
+    const value = values.find(
+      (item) => item !== undefined && item !== null && String(item).trim() !== ""
+    );
+    return value === undefined ? "N/A" : String(value);
   };
 
   // Search and filters
@@ -325,6 +338,8 @@ const ManageTransactions = () => {
                 <option value="bank_to_wallet">Bank to Wallet</option>
                 <option value="wallet_to_bank">Wallet to Bank</option>
                 <option value="wallet_to_wallet">Wallet to Wallet</option>
+                <option value="cash_out">Cash Out</option>
+                <option value="add_money">Add Money</option>
               </select>
             </div>
 
@@ -412,6 +427,7 @@ const ManageTransactions = () => {
                     <th className="px-5 py-4">Amount</th>
                     <th className="px-5 py-4">Date</th>
                     <th className="px-5 py-4">Status</th>
+                    <th className="px-5 py-4">Action</th>
                   </tr>
                 </thead>
 
@@ -479,6 +495,16 @@ const ManageTransactions = () => {
                             {status.charAt(0).toUpperCase() +
                               status.slice(1)}
                           </span>
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTransaction(transaction)}
+                            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[#028090]/10 text-[#028090] text-xs font-semibold hover:bg-[#028090]/20 transition"
+                          >
+                            <Eye size={15} /> Details
+                          </button>
                         </td>
                       </tr>
                     );
@@ -564,6 +590,14 @@ const ManageTransactions = () => {
                         {formatDate(transaction.createdAt)}
                       </p>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTransaction(transaction)}
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#028090]/10 text-[#028090] text-sm font-semibold hover:bg-[#028090]/20 transition"
+                    >
+                      <Eye size={16} /> View Transaction Details
+                    </button>
                   </div>
                 );
               })}
@@ -589,6 +623,118 @@ const ManageTransactions = () => {
           </>
         )}
       </div>
+
+      {/* Transaction Details Modal */}
+      {selectedTransaction && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-3 sm:p-5"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedTransaction(null);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="transaction-details-title"
+            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl"
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-100 bg-white px-5 py-4 sm:px-6">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#028090]">
+                  UnityPay Admin
+                </p>
+                <h2 id="transaction-details-title" className="mt-1 text-lg sm:text-xl font-bold text-[#0B2545]">
+                  Transaction Details
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedTransaction(null)}
+                aria-label="Close transaction details"
+                className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="space-y-5 p-5 sm:p-6">
+              <div className="rounded-xl bg-[#0B2545] p-4 text-white">
+                <p className="text-xs text-slate-300">Transaction Amount</p>
+                <p className="mt-1 text-2xl sm:text-3xl font-bold">
+                  {formatCurrency(selectedTransaction.amount)}
+                </p>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-slate-300">
+                    {getTransactionType(selectedTransaction.type)}
+                  </span>
+                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${getStatusStyle(getStatus(selectedTransaction.status))}`}>
+                    {getStatus(selectedTransaction.status).toUpperCase()}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 p-3">
+                  <p className="text-xs text-slate-400">Transaction ID</p>
+                  <p className="mt-1 break-all text-sm font-semibold text-[#0B2545]">
+                    {getDetailValue(selectedTransaction.transferId, selectedTransaction._id)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 p-3">
+                  <p className="text-xs text-slate-400">Date &amp; Time</p>
+                  <p className="mt-1 text-sm font-semibold text-[#0B2545]">
+                    {formatDate(selectedTransaction.createdAt)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 p-4">
+                  <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">Sender</p>
+                  <p className="break-words text-sm font-semibold text-[#0B2545]">{getSender(selectedTransaction)}</p>
+                  <p className="mt-1 break-all text-xs text-slate-500">
+                    {getDetailValue(selectedTransaction.senderAccountNumber, selectedTransaction.senderPhoneNumber, selectedTransaction.senderWalletNumber)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 p-4">
+                  <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">Receiver</p>
+                  <p className="break-words text-sm font-semibold text-[#0B2545]">{getReceiver(selectedTransaction)}</p>
+                  <p className="mt-1 break-all text-xs text-slate-500">
+                    {getDetailValue(selectedTransaction.receiverAccountNumber, selectedTransaction.receiverPhoneNumber, selectedTransaction.receiverWalletNumber)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 p-3">
+                  <p className="text-xs text-slate-400">Transaction Type</p>
+                  <p className="mt-1 text-sm font-semibold text-slate-700">{getTransactionType(selectedTransaction.type)}</p>
+                </div>
+                
+              </div>
+
+              <div className="rounded-xl border border-slate-200 p-3">
+                <p className="text-xs text-slate-400">Description</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-700">
+                  {getDetailValue(selectedTransaction.description, selectedTransaction.note, selectedTransaction.remarks)}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end border-t border-slate-100 px-5 py-4 sm:px-6">
+              <button
+                type="button"
+                onClick={() => setSelectedTransaction(null)}
+                className="rounded-xl bg-[#028090] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#026b78] transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <p className="text-xs text-slate-400 text-center">
         Transaction information is loaded from the UnityPay database.

@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router';
-import { LayoutDashboard, ArrowRightLeft, PiggyBank, Settings } from 'lucide-react';
+import { LayoutDashboard, ArrowRightLeft, PiggyBank, Settings,Receipt } from 'lucide-react';
 
 export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen }) {
   const navigate = useNavigate();
@@ -11,7 +11,9 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen }) {
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, path: '/' },
     { id: 'transaction', label: 'Transaction', icon: ArrowRightLeft, path: '/transactions' },
     { id: 'deposit', label: 'Deposit', icon: PiggyBank, path: '/deposits' },
+    {id: 'bill-pay',label: 'Bill Pay',icon: Receipt,path: '/bill-pay'},
     { id: 'settings', label: 'Setting', icon: Settings, path: '/settings' },
+    
   ];
 
   return (

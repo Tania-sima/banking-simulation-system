@@ -15,15 +15,6 @@ import api from '../../services/api';
 // Context
 const BankContext = createContext(null);
 
-// Saved beneficiary accounts
-export const BENEFICIARY_ACCOUNTS = [
-  { id: 'b1', name: 'Tanvir Ahmed', accountNo: '01711002233', channel: 'Wallet', provider: 'bKash' },
-  { id: 'b2', name: 'Michael Liu', accountNo: '01899221100', channel: 'Wallet', provider: 'Nagad' },
-  { id: 'b3', name: 'Rafiqul Islam', accountNo: '01928374651', channel: 'Wallet', provider: 'Rocket' },
-  { id: 'b4', name: 'Global Ventures Ltd', accountNo: '20491823901', channel: 'Bank', provider: 'City Bank' },
-  { id: 'b5', name: 'Mary Moore', accountNo: '98451203941', channel: 'Bank', provider: 'Unity Pay' },
-  { id: 'b6', name: 'Apex Holdings', accountNo: '11029384756', channel: 'Bank', provider: 'Eastern Bank' },
-];
 
 // Default transaction form
 const defaultFormInput = {
@@ -80,9 +71,10 @@ export const BankContextProvider = ({ children }) => {
   // Navigation and UI states
   const [activeTab, setActiveTab] = useState('dashboard');
   const [showBankBalance, setShowBankBalance] = useState(true);
-const [showWalletBalance, setShowWalletBalance] = useState(true);
+  const [showWalletBalance, setShowWalletBalance] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
+
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState(() => new Date());
 
@@ -141,15 +133,20 @@ const [showWalletBalance, setShowWalletBalance] = useState(true);
 
  
 
-  // Reminders
-  const [reminders, setReminders] = useState(() =>
-    getSavedData('unity_clean_live_reminders', [])
-  );
+
+// Financial Reminders
+const [reminders, setReminders] = useState([]);
+const [reminderLoading, setReminderLoading] = useState(false);
+const [reminderError, setReminderError] = useState('');
+
+const reminderRequestIdRef = useRef(0);
+
 
   // Notifications
-  const [notifications, setNotifications] = useState(() =>
-    getSavedData('unity_notifications', [])
-  );
+  const [notifications, setNotifications] = useState([]);
+
+  const [beneficiaries, setBeneficiaries] = useState([]);
+  const [beneficiaryLoading, setBeneficiaryLoading] = useState(false);
 
   const unreadCount = notifications.filter((item) => !item.read).length;
 
@@ -216,6 +213,134 @@ const [showWalletBalance, setShowWalletBalance] = useState(true);
       }
     }
   }, []);
+
+  // Fetch notifications from MongoDB
+const notificationRequestIdRef = useRef(0);
+
+const fetchNotifications = useCallback(async (firebaseUser = auth.currentUser) => {
+  const requestId = ++notificationRequestIdRef.current;
+
+  if (!firebaseUser) {
+    setNotifications([]);
+    return [];
+  }
+
+  try {
+    const token = await firebaseUser.getIdToken();
+
+    const response = await api.get('/notifications', {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (requestId !== notificationRequestIdRef.current) return [];
+
+    const records = (response.data?.notifications || []).map((item) => ({
+      ...item,
+      id: item._id,
+      time: item.createdAt
+        ? new Date(item.createdAt).toLocaleString('en-BD', {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          })
+        : 'Just now',
+    }));
+
+    setNotifications(records);
+
+    return records;
+
+  } catch (error) {
+    console.error(
+      'Notification Fetch Error:',
+      error.response?.data || error.message
+    );
+
+    return [];
+  }
+}, []);
+
+// Fetch Beneficiaries from MongoDB
+const fetchBeneficiaries = useCallback(async () => {
+  try {
+    setBeneficiaryLoading(true);
+
+    const response = await api.get('/beneficiaries');
+
+    setBeneficiaries(response.data || []);
+
+    return response.data || [];
+  } catch (error) {
+    console.error(
+      'Fetch Beneficiaries Error:',
+      error.response?.data || error.message
+    );
+
+    setBeneficiaries([]);
+    return [];
+  } finally {
+    setBeneficiaryLoading(false);
+  }
+}, []);
+
+
+// Fetch Financial Reminders from MongoDB
+const fetchReminders = useCallback(async (firebaseUser = auth.currentUser) => {
+  const requestId = ++reminderRequestIdRef.current;
+
+  if (!firebaseUser) {
+    setReminders([]);
+    setReminderError('');
+    return [];
+  }
+
+  try {
+    setReminderLoading(true);
+    setReminderError('');
+
+    const token = await firebaseUser.getIdToken();
+
+    const response = await api.get('/reminders', {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (requestId !== reminderRequestIdRef.current) return [];
+
+    const records = (response.data?.reminders || []).map((item) => ({
+      ...item,
+      id: item.id || item._id?.toString(),
+      amount: Number(item.amount || 0),
+    }));
+
+    setReminders(records);
+
+    return records;
+
+  } catch (error) {
+    console.error(
+      'Fetch Reminders Error:',
+      error.response?.data || error.message
+    );
+
+    if (requestId === reminderRequestIdRef.current) {
+      setReminderError(
+        error.response?.data?.message ||
+        'Unable to load financial reminders.'
+      );
+    }
+
+    return [];
+
+  } finally {
+    if (requestId === reminderRequestIdRef.current) {
+      setReminderLoading(false);
+    }
+  }
+}, []);
+
 
   // Fetch Deposit History and Active Deposit Plans
   const fetchDepositRequests = useCallback(async () => {
@@ -397,6 +522,9 @@ useEffect(() => {
   const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
     if (!isMounted) return;
 
+    notificationRequestIdRef.current++;
+    setNotifications([]);
+
     if (!firebaseUser) {
       requestIdRef.current++;
 
@@ -418,15 +546,26 @@ useEffect(() => {
       setTransactionLoading(false);
       setProfileError('');
       setProfileLoading(false);
+      setBeneficiaries([]);
+      setBeneficiaryLoading(false);
+      reminderRequestIdRef.current++;
+      setReminders([]);
+      setReminderError('');
+      setReminderLoading(false);
 
       return;
     }
 
-    try {
-      await refreshUserProfile(firebaseUser);
-    } catch (error) {
-      console.error('Authentication Profile Error:', error);
-    }
+  try {
+  await Promise.all([
+    refreshUserProfile(firebaseUser),
+    fetchNotifications(firebaseUser),
+    fetchBeneficiaries(),
+    fetchReminders(firebaseUser),
+  ]);
+} catch (error) {
+  console.error('Authentication Profile Error:', error);
+}
   });
 
   return () => {
@@ -434,57 +573,121 @@ useEffect(() => {
     requestIdRef.current++;
     unsubscribe();
   };
-}, [refreshUserProfile]);
+}, [refreshUserProfile, fetchNotifications, fetchBeneficiaries, fetchReminders]);
+
 
  
+   // Notification Handler
 
+  const logNotification = async (title, description) => {
+    try {
+      const firebaseUser = auth.currentUser;
 
-  // LocalStorage Persistence
+    if (!firebaseUser) return;
 
+    const token = await firebaseUser.getIdToken();
 
-  useEffect(() => {
-    localStorage.setItem(
-      'unity_clean_live_transactions',
-      JSON.stringify(transactions)
+    const response = await api.post(
+      '/notifications',
+      { title, description },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
     );
-  }, [transactions]);
 
-  useEffect(() => {
-    localStorage.setItem(
-      'unity_clean_live_reminders',
-      JSON.stringify(reminders)
-    );
-  }, [reminders]);
+    const item = response.data?.notification;
 
-  useEffect(() => {
-    localStorage.setItem(
-      'unity_notifications',
-      JSON.stringify(notifications)
-    );
-  }, [notifications]);
+    if (!item) return;
 
- 
-  // Notification Handler
- 
-  const logNotification = (title, description) => {
     const newNotice = {
-      id: Date.now(),
-      title,
-      description,
-      time: 'Just now',
-      read: false,
+      ...item,
+      id: item._id,
+      time: item.createdAt
+        ? new Date(item.createdAt).toLocaleString('en-BD', {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          })
+        : 'Just now',
     };
 
     setNotifications((prev) => [newNotice, ...prev]);
-  };
+
+  } catch (error) {
+    console.error(
+      'Save Notification Error:',
+      error.response?.data || error.message
+    );
+  }
+};
+
+// Mark all notifications as read
+const markAllNotificationsRead = async () => {
+  try {
+    const firebaseUser = auth.currentUser;
+
+    if (!firebaseUser) return;
+
+    const token = await firebaseUser.getIdToken();
+
+    await api.patch(
+      '/notifications/read-all',
+      {},
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    setNotifications((prev) =>
+      prev.map((item) => ({
+        ...item,
+        read: true,
+      }))
+    );
+
+  } catch (error) {
+    console.error(
+      'Mark Notifications Read Error:',
+      error.response?.data || error.message
+    );
+  }
+};
+
+  //  Clear All Notifications
+
+const clearNotifications = async () => {
+  try {
+    const firebaseUser = auth.currentUser;
+
+    if (!firebaseUser) return;
+
+    const token = await firebaseUser.getIdToken();
+
+    await api.delete('/notifications', {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    setNotifications([]);
+  } catch (error) {
+    console.error(
+      'Clear Notifications Error:',
+      error.response?.data || error.message
+    );
+  }
+};
 
 
-  
+
   // Delete Transaction
  
 
   const handleDeleteTransaction = async (id) => {
-    // MongoDB transaction IDs are ObjectId strings (24 hexadecimal characters).
+    
     // Verified bank transactions must not be deleted from the customer UI.
     if (/^[a-fA-F0-9]{24}$/.test(String(id))) {
       return showWarning('Cannot Delete', 'Verified bank transaction records cannot be deleted.');
@@ -522,14 +725,32 @@ const handleExecuteTransaction = async (e) => {
     return showInfo('Please enter a valid transfer amount.');
   }
 
-  // Bank-to-Bank and Bank-to-Wallet PINs are verified by backend.
-  const backendPinVerification =
+  
+  // Backend handles PIN verification for real money transfers.
+  const backendPinVerification = (
+  (
     activeModal === 'send' &&
-    ['bank_to_bank', 'bank_to_wallet', 'wallet_to_bank','wallet_to_wallet'].includes(formInput.sendChannel);
+    [
+      'bank_to_bank',
+      'bank_to_wallet',
+      'wallet_to_bank',
+      'wallet_to_wallet',
+    ].includes(formInput.sendChannel)
+  ) ||
+  (
+    activeModal === 'add' &&
+    [
+      'bank_to_wallet',
+      'wallet_to_bank',
+    ].includes(formInput.addChannel)
+  ) ||
+  activeModal === 'cashout'
+  || activeModal === 'recharge'
+);
 
-  if (!backendPinVerification && formInput.pin !== currentPin) {
-    return showInfo('Incorrect Security PIN.');
-  }
+if (!backendPinVerification && formInput.pin !== currentPin) {
+  return showInfo('Incorrect Security PIN.');
+}
 
   if (!/^\d+(\.\d{1,2})?$/.test(String(formInput.amount))) {
     return showInfo('Amount can have a maximum of 2 decimal places.');
@@ -598,7 +819,7 @@ const handleExecuteTransaction = async (e) => {
           console.error('Profile Refresh Error:', refreshError);
         }
 
-        showInfo('Bank transfer completed successfully!');
+        showSuccess('Bank transfer completed successfully!');
         return;
 
       } catch (error) {
@@ -659,7 +880,7 @@ const handleExecuteTransaction = async (e) => {
           console.error('Profile Refresh Error:', refreshError);
         }
 
-        showInfo(
+        showSuccess(
           response.data?.message ||
           'Bank-to-Wallet transfer completed successfully!'
         );
@@ -729,7 +950,7 @@ else if (channel === 'wallet_to_bank') {
       console.error('Profile Refresh Error:', refreshError);
     }
 
-    showInfo(
+    showSuccess(
       response.data?.message ||
       'Wallet-to-Bank transfer completed successfully!'
     );
@@ -795,7 +1016,7 @@ else if (channel === 'wallet_to_bank') {
             console.error('Profile refresh error:', refreshError);
         }
 
-        showInfo(
+        showSuccess(
             response.data?.message ||
             'Wallet-to-Wallet transfer completed successfully!'
         );
@@ -819,186 +1040,222 @@ else if (channel === 'wallet_to_bank') {
 
   } else if (activeModal === 'add') {
 
-    if (formInput.addChannel === 'bank_to_wallet') {
-      if (!bankAccount) {
-        return showInfo('You do not have a bank account to top up your wallet.');
-      }
 
-      if (!wallet) {
-        return showInfo('You do not have a wallet.');
-      }
+if (formInput.addChannel === 'bank_to_wallet') {
 
-      if (bankBalance < val) {
-        return showInfo('Insufficient Bank Balance.');
-      }
+  if (!bankAccount) {
+    return showInfo('You do not have a bank account.');
+  }
 
-      setBankBalance((prev) => prev - val);
-      setWalletBalance((prev) => prev + val);
+  if (!wallet) {
+    return showInfo('You do not have a wallet.');
+  }
 
-      setTransactions((prev) => [
-        {
-          id: `tx-${Date.now()}`,
-          name: 'Wallet Fund Top-Up',
-          category: 'Bank → Wallet Top-Up',
-          source: 'Virtual Wallet',
-          date: nowFormatted,
-          amount: val,
-          type: 'Income',
-          ref: refCode,
-        },
-        ...prev,
-      ]);
+  if (!/^\d{4}$/.test(formInput.pin)) {
+    return showInfo('Transaction PIN must be exactly 4 digits.');
+  }
 
-      logNotification(
-        'Wallet Top-Up Successful',
-        `BDT ${val.toLocaleString('en-IN')} moved from Bank Card to Wallet.`
-      );
+  if (bankBalance < val) {
+    return showInfo('Insufficient Bank Balance.');
+  }
 
-    } else {
-      if (!wallet || !bankAccount) {
-        return showInfo('Both Bank Account and Wallet are required for this transfer.');
-      }
+  try {
+    const response = await api.post('/add-money', {
+      amount: val,
+      transactionPin: formInput.pin,
+      description: 'Add Money to My Wallet',
+    });
 
-      if (walletBalance < val) {
-        return showInfo('Insufficient Wallet Balance.');
-      }
+    setFormInput(defaultFormInput);
+    setActiveModal(null);
 
-      setWalletBalance((prev) => prev - val);
-      setBankBalance((prev) => prev + val);
-
-      setTransactions((prev) => [
-        {
-          id: `tx-${Date.now()}`,
-          name: 'Wallet Return Sweep',
-          category: 'Wallet → Bank Transfer',
-          source: 'Bank Account',
-          date: nowFormatted,
-          amount: val,
-          type: 'Income',
-          ref: refCode,
-        },
-        ...prev,
-      ]);
-
-      logNotification(
-        'Balance Swept to Bank',
-        `BDT ${val.toLocaleString('en-IN')} moved from Wallet to Bank Card.`
-      );
-    }
-
-  } else if (activeModal === 'cashout') {
-
-    if (!wallet) {
-      return showInfo('You do not have a wallet.');
-    }
-
-    if (walletBalance < val) {
-      return showInfo('Insufficient Virtual Wallet Balance.');
-    }
-
-    setWalletBalance((prev) => prev - val);
-
-    setTransactions((prev) => [
-      {
-        id: `tx-${Date.now()}`,
-        name: `Agent Cash Out (${formInput.recipient})`,
-        category: 'MFS Agent Payout',
-        source: 'Virtual Wallet',
-        date: nowFormatted,
-        amount: val,
-        type: 'Expend',
-        ref: refCode,
-      },
-      ...prev,
-    ]);
+    await refreshUserProfile();
 
     logNotification(
-      'Cash Out Successful',
-      `BDT ${val.toLocaleString('en-IN')} deducted from Wallet via Agent ${formInput.recipient}.`
+      'Wallet Top-Up Successful',
+      `BDT ${val.toLocaleString('en-IN')} moved from Bank to Wallet.`
     );
 
-  } else if (activeModal === 'recharge') {
-
-    if (!wallet) {
-      return showInfo('You do not have a wallet.');
-    }
-
-    if (walletBalance < val) {
-      return showInfo('Insufficient Virtual Wallet Balance.');
-    }
-
-    setWalletBalance((prev) => prev - val);
-
-    setTransactions((prev) => [
-      {
-        id: `tx-${Date.now()}`,
-        name: `Airtime Top-Up (${formInput.recipient})`,
-        category: 'Mobile Recharge',
-        source: 'Virtual Wallet',
-        date: nowFormatted,
-        amount: val,
-        type: 'Expend',
-        ref: refCode,
-      },
-      ...prev,
-    ]);
-
-    logNotification(
-      'Mobile Recharge Successful',
-      `BDT ${val.toLocaleString('en-IN')} deducted from Wallet for mobile recharge.`
+    showSuccess(
+      response.data?.message ||
+      'Money added to your wallet successfully!'
     );
 
-  } else if (activeModal === 'bill') {
+    return;
 
-    if (formInput.billSource === 'Bank Account') {
-      if (!bankAccount) {
-        return showInfo('You do not have a bank account.');
-      }
+  } catch (error) {
+    console.error(
+      'Add Money Error:',
+      error.response?.data || error.message
+    );
 
-      if (bankBalance < val) {
-        return showInfo('Insufficient Bank Balance.');
-      }
-
-      setBankBalance((prev) => prev - val);
-
-    } else {
-      if (!wallet) {
-        return showInfo('You do not have a wallet.');
-      }
-
-      if (walletBalance < val) {
-        return showInfo('Insufficient Wallet Balance.');
-      }
-
-      setWalletBalance((prev) => prev - val);
-    }
-
-    setTransactions((prev) => [
-      {
-        id: `tx-${Date.now()}`,
-        name: `${formInput.utilityProvider} [${formInput.customerMeterId || 'Bill'}]`,
-        category: `Utility Bill (${formInput.billingMonth})`,
-        source: formInput.billSource,
-        date: nowFormatted,
-        amount: val,
-        type: 'Expend',
-        ref: refCode,
-      },
-      ...prev,
-    ]);
-
-    logNotification(
-      'Utility Bill Paid',
-      `BDT ${val.toLocaleString('en-IN')} deducted for ${formInput.utilityProvider}. Ref: ${refCode}`
+    return showInfo(
+      error.response?.data?.message ||
+      error.message ||
+      'Add Money failed. Please try again.'
     );
   }
 
-  setFormInput(defaultFormInput);
-  setActiveModal(null);
 
-  showInfo('Demo transaction completed. Backend balance has not been changed.');
+} else if (formInput.addChannel === 'wallet_to_bank') {
+
+  if (!wallet) {
+    return showInfo('You do not have a UnityPay wallet.');
+  }
+
+  if (!bankAccount) {
+    return showInfo('You do not have a bank account.');
+  }
+
+  if (!/^\d{4}$/.test(formInput.pin)) {
+    return showInfo('Transaction PIN must be exactly 4 digits.');
+  }
+
+  if (walletBalance < val) {
+    return showInfo('Insufficient Wallet Balance.');
+  }
+
+  try {
+    const response = await api.post('/wallet-to-own-bank', {
+      amount: val,
+      transactionPin: formInput.pin,
+      description: 'Transfer Money to My Bank Account',
+    });
+
+    setFormInput(defaultFormInput);
+    setActiveModal(null);
+
+    await refreshUserProfile();
+
+    logNotification(
+      'Wallet-to-Bank Transfer Successful',
+      `BDT ${val.toLocaleString('en-IN')} transferred from Wallet to Bank Account.`
+    );
+
+    showSuccess(
+      response.data?.message ||
+      'Money transferred to your bank account successfully!'
+    );
+
+    return;
+
+  } catch (error) {
+    console.error(
+      'Wallet-to-Bank Transfer Error:',
+      error.response?.data || error.message
+    );
+
+    return showInfo(
+      error.response?.data?.message ||
+      error.message ||
+      'Wallet-to-Bank transfer failed. Please try again.'
+    );
+  }
+}
+
+
+
+
+} else if (activeModal === 'cashout') {
+
+    if (!wallet) {
+      return showInfo('You do not have a wallet.');
+    }
+
+    if (walletBalance < val) {
+      return showInfo('Insufficient Virtual Wallet Balance.');
+    }
+    if (!/^\d{4}$/.test(formInput.pin)) {
+    return showInfo('Transaction PIN must be exactly 4 digits.');
+  }
+
+    try {
+      // Backend Cash Out API
+      const response = await api.post('/cash-out', {
+        receiverPhoneNumber: formInput.recipient,
+        amount: val,
+        transactionPin: formInput.pin,
+        description: 'Agent Cash Out'
+        
+      });
+    
+
+      // Notification
+      logNotification(
+        'Cash Out Successful',
+        `BDT ${val.toLocaleString('en-IN')} deducted from Wallet via Agent ${formInput.recipient}.`
+      );
+
+      // Reset form and close modal
+      setFormInput(defaultFormInput);
+      setActiveModal(null);
+
+      // Refresh actual balance and transaction history
+      await refreshUserProfile();
+      await fetchTransactions();
+
+      showSuccess(
+        response.data.message || 'Cash Out Successful.'
+      );
+
+    } catch (error) {
+      console.error('Cash Out Error:', error);
+
+      showError(
+        'Cash Out Failed',
+        error.response?.data?.message ||
+        'Cash out failed. Please try again.'
+      );
+    }
+
+
+
+ 
+} else if (activeModal === 'recharge') {
+
+    if (!wallet) {
+      return showInfo('You do not have a wallet.');
+    }
+
+    if (walletBalance < val) {
+      return showInfo('Insufficient Virtual Wallet Balance.');
+    }
+
+    try {
+      const response = await api.post('/mobile-recharge', {
+        receiverPhoneNumber: formInput.recipient,
+        amount: val,
+        transactionPin: formInput.pin,
+      });
+
+      logNotification(
+        'Mobile Recharge Successful',
+        `BDT ${val.toLocaleString('en-IN')} deducted from Wallet for mobile recharge.`
+      );
+
+      await refreshUserProfile();
+      await fetchTransactions();
+
+      showSuccess(
+    response.data.message || 'Mobile recharge completed successfully.'
+      );
+
+    } catch (error) {
+      console.error('Mobile Recharge Error:', error);
+
+      showInfo(
+        error.response?.data?.message ||
+        'Mobile recharge failed. Please try again.'
+      );
+    }
+
+
+
+
+  }
+
+
 };
-
 
 
 
@@ -1238,79 +1495,100 @@ const handleClaimProfit = async (plan) => {
 
 
   // Pay a Scheduled Bill 
-  
 
-  const handlePayScheduledBill = (rem) => {
-    if (!bankAccount) {
-      return showInfo('You need a bank account to pay this scheduled bill.');
+const handlePayScheduledBill = async (reminder) => {
+  if (!reminder?.id) {
+    showError('Invalid reminder.');
+    return false;
+  }
+
+  const nextStatus = reminder.isCompleted
+    ? 'pending'
+    : 'completed';
+
+  return await updateReminder(
+    reminder.id,
+    {
+      status: nextStatus,
+      isCompleted: nextStatus === 'completed',
+    },
+    {
+      title:
+        nextStatus === 'completed'
+          ? 'Reminder Completed'
+          : 'Reminder Reopened',
+
+      message:
+        nextStatus === 'completed'
+          ? 'Your financial reminder has been marked as completed.'
+          : 'Your financial reminder is now pending again.',
     }
-
-    const numVal = parseFloat(rem.amount.replace(/[^0-9]/g, '')) || 0;
-
-    if (bankBalance < numVal) {
-      return showInfo('Insufficient Bank Balance to settle this bill.');
-    }
-
-    setBankBalance((prev) => prev - numVal);
-
-    setTransactions((prev) => [
-      {
-        id: `tx-${Date.now()}`,
-        name: rem.title,
-        category: rem.category || 'Scheduled Payment',
-        source: 'Bank Account',
-        date: getCurrentDateTime(),
-        amount: numVal,
-        type: 'Expend',
-        ref: generateReference(),
-      },
-      ...prev,
-    ]);
-
-    setReminders((prev) => prev.filter((item) => item.id !== rem.id));
-
-    logNotification(
-      'Obligation Settled',
-      `${rem.title} (${rem.amount}) was deducted from Bank Card.`
-    );
-
-    showInfo(`Demo payment recorded for ${rem.title}.`);
-  };
-
+  );
+};
 
 
   // Add a Reminder
 
+const handleAddReminder = async (e) => {
+  e.preventDefault();
 
-  const handleAddReminder = (e) => {
-    e.preventDefault();
+  const title = formInput.reminderTitle?.trim();
+  const amount = Number(formInput.reminderAmount);
 
-    if (!formInput.reminderTitle || !formInput.reminderAmount) {
-      return showInfo('Please enter all reminder details.');
+  if (!title || !formInput.reminderAmount) {
+    return showWarning(
+      'Missing Information',
+      'Please enter reminder title and amount.'
+    );
+  }
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return showWarning(
+      'Invalid Amount',
+      'Please enter a valid positive amount.'
+    );
+  }
+
+  try {
+    const firebaseUser = auth.currentUser;
+
+    if (!firebaseUser) {
+      return showError('Please login first.');
     }
 
-    const d = selectedDate.getDate();
-    const m = selectedDate.toLocaleDateString('en-US', { month: 'short' });
-    const y = selectedDate.getFullYear();
+    const token = await firebaseUser.getIdToken();
 
-    const dateKey = `${selectedDate.getFullYear()}-${selectedDate.getMonth()}-${selectedDate.getDate()}`;
+    // Convert selected date to YYYY-MM-DD
+    const date = [
+      selectedDate.getFullYear(),
+      String(selectedDate.getMonth() + 1).padStart(2, '0'),
+      String(selectedDate.getDate()).padStart(2, '0'),
+    ].join('-');
 
-    const newRem = {
-      id: Date.now(),
-      title: formInput.reminderTitle,
-      category: formInput.reminderCategory || 'Scheduled Payment',
-      amount: `BDT ${Number(formInput.reminderAmount).toLocaleString('en-IN')}`,
-      type: 'debit',
-      dueDate: `${d} ${m} ${y}`,
-      dateKey,
-    };
-
-    setReminders((prev) => [...prev, newRem]);
-
-    logNotification(
-      'New Reminder Set',
-      `Reminder created for "${newRem.title}" on ${newRem.dueDate}.`
+    const response = await api.post(
+      '/reminders',
+      {
+        title,
+        description: '',
+        type: formInput.reminderType || 'bill_payment',
+        amount,
+        date,
+        time: formInput.reminderTime || '09:00',
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
     );
+
+    const newReminder = response.data?.reminder;
+
+    if (!newReminder) {
+      throw new Error('Reminder was not returned by the server.');
+    }
+
+    setReminders((prev) => [...prev, newReminder]);
 
     setFormInput((prev) => ({
       ...prev,
@@ -1319,7 +1597,135 @@ const handleClaimProfit = async (plan) => {
     }));
 
     setActiveModal(null);
-  };
+
+    showSuccess(
+      'Reminder Created',
+      'Your financial reminder was saved successfully.'
+    );
+
+  } catch (error) {
+    console.error(
+      'Create Reminder Error:',
+      error.response?.data || error.message
+    );
+
+    showError(
+      error.response?.data?.message ||
+      'Failed to create reminder.'
+    );
+  }
+};
+
+// Update a Reminder
+const updateReminder = async (
+  reminderId,
+  updatedData,
+  successFeedback = {}
+) => {
+  try {
+    const firebaseUser = auth.currentUser;
+
+    if (!firebaseUser) {
+      showError('Please login first.');
+      return false;
+    }
+
+    const token = await firebaseUser.getIdToken();
+
+    const response = await api.patch(
+      `/reminders/${reminderId}`,
+      updatedData,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!response.data?.success) {
+      throw new Error('Failed to update reminder.');
+    }
+
+    await fetchReminders(firebaseUser);
+
+    showSuccess(
+      successFeedback.title || 'Reminder Updated',
+      successFeedback.message ||
+        'Financial reminder updated successfully.'
+    );
+
+    return true;
+  } catch (error) {
+    console.error(
+      'Update Reminder Error:',
+      error.response?.data || error.message
+    );
+
+    showError(
+      error.response?.data?.message ||
+      'Failed to update reminder.'
+    );
+
+    return false;
+  }
+};
+
+// Delete a Reminder
+const deleteReminder = async (reminderId) => {
+  try {
+    const confirmed = await showConfirm(
+      'Delete Reminder?',
+      'Are you sure you want to delete this financial reminder?'
+    );
+
+    if (!confirmed) return false;
+
+    const firebaseUser = auth.currentUser;
+
+    if (!firebaseUser) {
+      showError('Please login first.');
+      return false;
+    }
+
+    const token = await firebaseUser.getIdToken();
+
+    const response = await api.delete(
+      `/reminders/${reminderId}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!response.data?.success) {
+      throw new Error('Failed to delete reminder.');
+    }
+
+    setReminders((prev) =>
+      prev.filter((reminder) => reminder.id !== reminderId)
+    );
+
+    showSuccess(
+      'Deleted',
+      'Financial reminder deleted successfully.'
+    );
+
+    return true;
+  } catch (error) {
+    console.error(
+      'Delete Reminder Error:',
+      error.response?.data || error.message
+    );
+
+    showError(
+      error.response?.data?.message ||
+      'Failed to delete reminder.'
+    );
+
+    return false;
+  }
+};
 
 
   // Save Profile
@@ -1339,22 +1745,57 @@ const handleClaimProfit = async (plan) => {
   // Change Security PIN 
 
 
-  const handleChangePin = (e) => {
-    e.preventDefault();
+// Change Security PIN
+const handleChangePin = async (e) => {
+  e.preventDefault();
 
-    if (pinChangeForm.oldPin !== currentPin) {
-      return showInfo('Current PIN does not match.');
+  const { oldPin, newPin, confirmPin } = pinChangeForm;
+
+  if (!/^\d{4}$/.test(oldPin)) {
+    return showInfo('Current PIN must be exactly 4 digits.');
+  }
+
+  if (!/^\d{4}$/.test(newPin)) {
+    return showInfo('New PIN must be exactly 4 digits.');
+  }
+
+  if (newPin !== confirmPin) {
+    return showInfo('New PIN and confirmation do not match.');
+  }
+
+  if (oldPin === newPin) {
+    return showInfo('New PIN must be different from your current PIN.');
+  }
+
+  try {
+    const firebaseUser = auth.currentUser;
+
+    if (!firebaseUser) {
+      return showError('Please login first.');
     }
 
-    if (!/^\d{4}$/.test(pinChangeForm.newPin)) {
-      return showInfo('New PIN must be exactly 4 digits.');
+    const token = await firebaseUser.getIdToken();
+
+    const response = await api.patch(
+      '/change-pin',
+      {
+        oldPin,
+        newPin,
+        confirmPin,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!response.data?.success) {
+      throw new Error('PIN update failed.');
     }
 
-    if (pinChangeForm.newPin !== pinChangeForm.confirmPin) {
-      return showInfo('New PIN and confirmation do not match.');
-    }
-
-    setCurrentPin(pinChangeForm.newPin);
+    // Keep the local demo PIN in sync for demo-only transaction flows.
+    setCurrentPin(newPin);
 
     setPinChangeForm({
       oldPin: '',
@@ -1364,11 +1805,102 @@ const handleClaimProfit = async (plan) => {
 
     logNotification(
       'Security PIN Changed',
-      'Your 4-digit transfer PIN has been updated.'
+      'Your transaction PIN has been updated successfully.'
     );
 
-    showInfo('Demo PIN updated. Backend PIN has not been changed.');
-  };
+    showSuccess(
+      'PIN Changed Successfully',
+      'Your new transaction PIN is now active.'
+    );
+
+  } catch (error) {
+    console.error(
+      'Change PIN Error:',
+      error.response?.data || error.message
+    );
+
+    showError(
+      error.response?.data?.message ||
+      'Unable to change your transaction PIN. Please try again.'
+    );
+  }
+};
+
+  // Add Beneficiary to MongoDB
+const addBeneficiary = async (beneficiaryData) => {
+  try {
+    const response = await api.post(
+      '/beneficiaries',
+      beneficiaryData
+    );
+
+    const newBeneficiary = response.data?.beneficiary;
+
+    if (newBeneficiary) {
+      setBeneficiaries((prev) => [
+        newBeneficiary,
+        ...prev,
+      ]);
+    }
+
+    return {
+      success: true,
+      message: response.data?.message,
+    };
+
+  } catch (error) {
+    console.error(
+      'Add Beneficiary Error:',
+      error.response?.data || error.message
+    );
+
+    return {
+      success: false,
+      message:
+        error.response?.data?.message ||
+        'Failed to add beneficiary',
+    };
+  }
+};
+
+const handleAddBeneficiary = async (beneficiaryData) => {
+  const result = await addBeneficiary(beneficiaryData);
+
+  return result;
+};
+
+// Delete Beneficiary from mongoDB
+const deleteBeneficiary = async (beneficiaryId) => {
+  try {
+    const response = await api.delete(
+      `/beneficiaries/${beneficiaryId}`
+    );
+
+    if (response.data?.success) {
+      setBeneficiaries((prev) =>
+        prev.filter((item) => item.id !== beneficiaryId)
+      );
+    }
+
+    return {
+      success: true,
+      message: response.data?.message,
+    };
+
+  } catch (error) {
+    console.error(
+      'Delete Beneficiary Error:',
+      error.response?.data || error.message
+    );
+
+    return {
+      success: false,
+      message:
+        error.response?.data?.message ||
+        'Failed to delete beneficiary',
+    };
+  }
+};
 
 
   // Select a Beneficiary
@@ -1478,9 +2010,16 @@ const handleSelectBeneficiary = (acc) => {
     transactionError,
     reminders,
     setReminders,
+    reminderLoading,
+    reminderError,
+    fetchReminders,
+    updateReminder,
+    deleteReminder,
     notifications,
     setNotifications,
     unreadCount,
+    markAllNotificationsRead,
+    clearNotifications,
     depositPlans,
     setDepositPlans,
     depositRequests,
@@ -1499,8 +2038,9 @@ const handleSelectBeneficiary = (acc) => {
     setSmsAlerts,
 
     // Constants
-    BENEFICIARY_ACCOUNTS,
-
+    BENEFICIARY_ACCOUNTS: beneficiaries,
+    addBeneficiary,
+    deleteBeneficiary,
     // Handlers
     logNotification,
     handleDeleteTransaction,
@@ -1512,7 +2052,9 @@ const handleSelectBeneficiary = (acc) => {
     handleAddReminder,
     handleSaveProfile,
     handleChangePin,
+    handleAddBeneficiary,
     handleSelectBeneficiary,
+    
   };
 
   return (

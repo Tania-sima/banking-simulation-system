@@ -29,8 +29,6 @@ const AdminRoute = ({ children }) => {
 
                 const role = response.data.user?.role;
 
-                console.log("AdminRoute role:", role);
-
                 setIsAdmin(role === "admin");
 
             } catch (error) {

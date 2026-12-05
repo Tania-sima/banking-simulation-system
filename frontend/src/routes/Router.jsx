@@ -16,6 +16,8 @@ import ManageAccounts from '../admin-page/pages/ManageAccounts';
 import WalletRegister from '../pages/WalletRegister/WalletRegister';
 import ManageTransactions from '../admin-page/pages/ManageTransactions';
 import DepositRecords from '../admin-page/pages/DepositRecords';
+import ManageAgents from '../admin-page/pages/ManageAgents';
+import BillPay from '../pages/BillPay/BillPay';
 
 
 const router = createBrowserRouter([
@@ -42,6 +44,14 @@ const router = createBrowserRouter([
         element:<PrivateRoute>
           <Deposit></Deposit>
         </PrivateRoute>
+      },
+      {
+        path: '/bill-pay',
+        element: (
+          <PrivateRoute>
+            <BillPay></BillPay>
+          </PrivateRoute>
+        )
       },
       {
         path:'/settings',
@@ -73,13 +83,18 @@ const router = createBrowserRouter([
             element:<ManageAccounts></ManageAccounts>
           },
           {
+            path:'agents',
+            element:<ManageAgents></ManageAgents>
+          },
+          {
             path:'transactions',
             element:<ManageTransactions></ManageTransactions>
           },
           {
             path:'deposits',
             element:<DepositRecords></DepositRecords>
-          }
+          },
+          
         ]
       },
 

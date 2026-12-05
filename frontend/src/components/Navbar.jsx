@@ -1,8 +1,9 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useState, useEffect, useRef } from 'react';
 import { Search, Receipt, Bell, Menu, X, ArrowRight, LogOut } from 'lucide-react';
 import { AuthContext } from '../context/AuthProvider';
-import { useNavigate } from 'react-router';
+import { useNavigate, Link } from 'react-router';
 import Swal from 'sweetalert2';
+
 
 export const UnityPayLogo = ({ showTagline = true, iconSize = 34, textSize = "text-xl" }) => (
   <div className="flex items-center space-x-2.5 select-none">
@@ -46,12 +47,12 @@ export const UnityPayLogo = ({ showTagline = true, iconSize = 34, textSize = "te
 
 export default function Navbar({ 
   onToggleMobileMenu, 
-  onOpenBillModal, 
   notifications, 
   unreadCount, 
   notificationOpen, 
   setNotificationOpen, 
-  onClearNotifications, 
+  onClearNotifications,
+  onMarkAllNotificationsRead, 
   userProfile, 
   userInitials, 
   onOpenProfileModal,
@@ -82,8 +83,7 @@ export default function Navbar({
       navigate('/login', {replace: true});
     }
     catch(err){
-      console.log('logout:', err);
-
+     console.error('Logout failed:', err.message);
       Swal.fire({
             icon: "error",
             title: "Logout Failed!",
@@ -106,6 +106,28 @@ export default function Navbar({
   );
 
   const hasResults = filteredBeneficiaries.length > 0 || filteredTransactions.length > 0;
+
+// Notification dropdown click outside to close
+  const notificationRef = useRef(null);
+
+useEffect(() => {
+  if (!notificationOpen) return;
+
+  const handleOutsideClick = (event) => {
+    if (
+      notificationRef.current &&
+      !notificationRef.current.contains(event.target)
+    ) {
+      setNotificationOpen(false);
+    }
+  };
+
+  document.addEventListener('mousedown', handleOutsideClick);
+
+  return () => {
+    document.removeEventListener('mousedown', handleOutsideClick);
+  };
+}, [notificationOpen, setNotificationOpen]);
 
   return (
     <header className="w-full bg-white border-b border-slate-200/80 px-4 lg:px-8 py-3 flex items-center justify-between sticky top-0 z-30 shadow-2xs">
@@ -190,16 +212,24 @@ export default function Navbar({
 
       <div className="flex items-center space-x-3">
         <button 
-          onClick={onOpenBillModal} 
+          onClick={() => navigate('/bill-pay')} 
           className="flex items-center space-x-1.5 bg-[#028090]/10 hover:bg-[#028090]/20 text-[#028090] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer"
         >
           <Receipt className="w-3.5 h-3.5" />
           <span>Pay Bill</span>
         </button>
 
-        <div className="relative">
-          <button 
-            onClick={() => setNotificationOpen(!notificationOpen)} 
+        <div className="relative" ref={notificationRef}>
+         <button 
+            onClick={() => {
+              const willOpen = !notificationOpen;
+
+              setNotificationOpen(willOpen);
+
+              if (willOpen && unreadCount > 0) {
+                onMarkAllNotificationsRead();
+              }
+            }} 
             className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center text-xs cursor-pointer transition relative"
           >
             <Bell className="w-4 h-4" />

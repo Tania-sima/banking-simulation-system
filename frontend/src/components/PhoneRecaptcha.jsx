@@ -31,13 +31,9 @@ const PhoneRecaptcha = ({ onVerifierReady }) => {
                     {
                         size: "normal",
 
-                        callback: () => {
-                            console.log("reCAPTCHA verified");
-                        },
+                        callback: () => {},
 
-                        "expired-callback": () => {
-                            console.log("reCAPTCHA expired");
-                        }
+                       "expired-callback": () => {},
                     }
                 );
 

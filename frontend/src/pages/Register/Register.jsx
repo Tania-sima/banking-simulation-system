@@ -127,7 +127,6 @@ const Register = () => {
 
             backendRegistrationCompleted = true;
 
-            console.log("Register user:", response.data);
 
             // Step 6: Refresh user profile and bank account data
             try {
