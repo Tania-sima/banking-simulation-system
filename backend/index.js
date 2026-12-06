@@ -14,10 +14,7 @@ const app = express();
 const port = process.env.PORT || 3000;
 
 // Middleware
-app.use(cors({
-    origin:['http://localhost:5173'],
-    credentials: true
-}));
+app.use(cors());
 app.use(express.json());
 
 // firebase admin SDK
@@ -80,7 +77,7 @@ const client = new MongoClient(uri, {
 async function connectToMongoDB() {
    try{
 
-    //  await client.connect();
+     await client.connect();
 
     // Database collections
      const database = client.db('unityPay_DB');
@@ -6231,22 +6228,52 @@ app.patch('/admin/notifications/read-all',
 
 
 
-     // Test route
+    // Test route
     app.get('/', (req, res) => {
         res.send('Banking Simulation Server is Running!');
     });
 
+   } catch (err) {
+        console.error('MongoDB/backend initialization failed:', err);
+        throw err;
+   }
+}
 
-    // Server
+// Initialize MongoDB and register routes only once per serverless instance.
+let initializationPromise;
+
+const initializeBackend = () => {
+    if (!initializationPromise) {
+        initializationPromise = connectToMongoDB().catch((error) => {
+            initializationPromise = undefined;
+            throw error;
+        });
+    }
+
+    return initializationPromise;
+};
+
+// Vercel serverless handler
+const handler = async (req, res) => {
+    try {
+        await initializeBackend();
+        return app(req, res);
+    } catch (error) {
+        console.error('Backend request initialization failed:', error);
+
+        if (!res.headersSent) {
+            return res.status(500).json({
+                message: 'Backend initialization failed. Please try again later.'
+            });
+        }
+    }
+};
+
+// Local development only
+if (require.main === module) {
     app.listen(port, () => {
         console.log(`Banking server is running on port ${port}`);
     });
-   }
-   catch(err){
-        console.log('MongoDB connection failed:', err);
-        process.exit(1);
-   }
-   
 }
-connectToMongoDB();
 
+module.exports = handler;
