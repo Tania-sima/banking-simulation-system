@@ -14,6 +14,8 @@ import {
   FileText,
   LayoutDashboard,
   CheckCheck,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 
@@ -73,6 +75,72 @@ const AdminNavbar = ({ onToggleSidebar }) => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationLoading, setNotificationLoading] = useState(false);
 
+  // Admin Notification Sound
+const [notificationSound, setNotificationSound] = useState(() => {
+  const saved = localStorage.getItem("unitypay_admin_notification_sound");
+  return saved === null ? true : JSON.parse(saved);
+});
+
+const notificationAudioRef = useRef(null);
+const knownNotificationIdsRef = useRef(new Set());
+const notificationInitializedRef = useRef(false);
+
+// Save Admin Notification Sound Preference
+useEffect(() => {
+  localStorage.setItem(
+    "unitypay_admin_notification_sound",
+    JSON.stringify(notificationSound)
+  );
+}, [notificationSound]);
+
+// Play Admin Notification Sound
+const playAdminNotificationSound = () => {
+  if (!notificationSound) return;
+
+  try {
+    if (!notificationAudioRef.current) {
+      notificationAudioRef.current = new Audio(
+        "/sounds/notification-sound.wav"
+      );
+
+      notificationAudioRef.current.volume = 0.8;
+    }
+
+    const audio = notificationAudioRef.current;
+    audio.currentTime = 0;
+
+    audio.play().catch((error) => {
+      console.warn("Admin notification sound failed:", error);
+    });
+  } catch (error) {
+    console.error("Admin sound error:", error);
+  }
+};
+
+// Unlock Admin Notification Audio
+const unlockAdminNotificationSound = () => {
+  if (!notificationAudioRef.current) {
+    notificationAudioRef.current = new Audio(
+      "/sounds/notification-sound.wav"
+    );
+  }
+
+  const audio = notificationAudioRef.current;
+
+  audio.muted = true;
+
+  audio.play()
+    .then(() => {
+      audio.pause();
+      audio.currentTime = 0;
+      audio.muted = false;
+    })
+    .catch((error) => {
+      audio.muted = false;
+      console.warn("Admin audio unlock failed:", error);
+    });
+};
+
   const searchRef = useRef(null);
   const notificationRef = useRef(null);
   const profileRef = useRef(null);
@@ -93,10 +161,35 @@ const AdminNavbar = ({ onToggleSidebar }) => {
 
       const response = await api.get("/admin/notifications");
 
-      if (response.data?.success) {
-        setNotifications(response.data.notifications || []);
-        setUnreadCount(response.data.unreadCount || 0);
-      }
+     if (response.data?.success) {
+  const latestNotifications = response.data.notifications || [];
+
+  // First fetch: old notifications initialize, no sound
+  if (!notificationInitializedRef.current) {
+    knownNotificationIdsRef.current = new Set(
+      latestNotifications.map((item) => item.eventId)
+    );
+
+    notificationInitializedRef.current = true;
+  } else {
+    // Check for genuinely new notifications
+    const newNotifications = latestNotifications.filter(
+      (item) => !knownNotificationIdsRef.current.has(item.eventId)
+    );
+
+    if (newNotifications.length > 0) {
+      playAdminNotificationSound();
+    }
+
+    // Update known notification IDs
+    latestNotifications.forEach((item) => {
+      knownNotificationIdsRef.current.add(item.eventId);
+    });
+  }
+
+  setNotifications(latestNotifications);
+  setUnreadCount(response.data.unreadCount || 0);
+}
     } catch (error) {
       console.error("Notification fetch error:", error);
     } finally {
@@ -344,6 +437,41 @@ const AdminNavbar = ({ onToggleSidebar }) => {
 
         {/* Right Section */}
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+
+          {/* Admin Notification Sound Toggle */}
+<button
+  type="button"
+ onClick={() => {
+  const nextState = !notificationSound;
+
+  if (nextState) {
+    unlockAdminNotificationSound();
+  }
+
+  setNotificationSound(nextState);
+}}
+  title={
+    notificationSound
+      ? "Turn notification sound off"
+      : "Turn notification sound on"
+  }
+  aria-label={
+    notificationSound
+      ? "Turn notification sound off"
+      : "Turn notification sound on"
+  }
+  className={`rounded-xl p-2.5 transition ${
+    notificationSound
+      ? "bg-teal-50 text-teal-700 hover:bg-teal-100"
+      : "bg-slate-100 text-slate-400 hover:bg-slate-200"
+  }`}
+>
+  {notificationSound ? (
+    <Volume2 size={20} />
+  ) : (
+    <VolumeX size={20} />
+  )}
+</button>
 
           {/* Notifications */}
           <div ref={notificationRef} className="relative">

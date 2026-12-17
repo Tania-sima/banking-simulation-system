@@ -1,5 +1,5 @@
 import React, { useContext, useState, useEffect, useRef } from 'react';
-import { Search, Receipt, Bell, Menu, X, ArrowRight, LogOut } from 'lucide-react';
+import { Search, Receipt, Bell, Menu, X, ArrowRight, LogOut,  Volume2, VolumeX, } from 'lucide-react';
 import { AuthContext } from '../context/AuthProvider';
 import { useNavigate, Link } from 'react-router';
 import Swal from 'sweetalert2';
@@ -49,6 +49,9 @@ export default function Navbar({
   onToggleMobileMenu, 
   notifications, 
   unreadCount, 
+   notificationSound,
+   setNotificationSound,
+   unlockNotificationSound,
   notificationOpen, 
   setNotificationOpen, 
   onClearNotifications,
@@ -211,13 +214,41 @@ useEffect(() => {
       </div>
 
       <div className="flex items-center space-x-3">
-        <button 
+
+        {/* Notification Sound Toggle */}
+<button
+  type="button"
+  onClick={() => {
+  const nextSoundState = !notificationSound;
+
+  if (nextSoundState) {
+    unlockNotificationSound();
+  }
+
+  setNotificationSound(nextSoundState);
+}}
+  title={notificationSound ? 'Turn notification sound off' : 'Turn notification sound on'}
+  aria-label={notificationSound ? 'Turn notification sound off' : 'Turn notification sound on'}
+  className={`w-8 h-8 rounded-full flex items-center justify-center transition cursor-pointer ${
+    notificationSound
+      ? 'bg-[#028090]/10 text-[#028090] hover:bg-[#028090]/20'
+      : 'bg-slate-100 text-slate-400 hover:bg-slate-200'
+  }`}
+>
+  {notificationSound ? (
+    <Volume2 className="w-4 h-4" />
+  ) : (
+    <VolumeX className="w-4 h-4" />
+  )}
+</button>
+
+        {/* <button 
           onClick={() => navigate('/bill-pay')} 
           className="flex items-center space-x-1.5 bg-[#028090]/10 hover:bg-[#028090]/20 text-[#028090] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer"
         >
           <Receipt className="w-3.5 h-3.5" />
           <span>Pay Bill</span>
-        </button>
+        </button> */}
 
         <div className="relative" ref={notificationRef}>
          <button 

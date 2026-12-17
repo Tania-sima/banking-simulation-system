@@ -43,6 +43,9 @@ const MainLayout = () => {
     reminders,
     notifications,
     unreadCount,
+    notificationSound,
+    setNotificationSound,
+    unlockNotificationSound,
 
     clearNotifications,
     markAllNotificationsRead,
@@ -221,6 +224,9 @@ const MainLayout = () => {
         onOpenBillModal={() => setActiveModal('bill')}
         notifications={notifications}
         unreadCount={unreadCount}
+        notificationSound={notificationSound}
+        setNotificationSound={setNotificationSound}
+        unlockNotificationSound={unlockNotificationSound}
         notificationOpen={notificationOpen}
         setNotificationOpen={setNotificationOpen}
         onClearNotifications={clearNotifications}

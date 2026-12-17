@@ -1,0 +1,25 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="navy" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B2545"/>
+      <stop offset="100%" stop-color="#134074"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1D63B8"/>
+      <stop offset="100%" stop-color="#0077B6"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00A896"/>
+      <stop offset="100%" stop-color="#028090"/>
+    </linearGradient>
+    <linearGradient id="cyan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#05B292"/>
+      <stop offset="100%" stop-color="#00C49F"/>
+    </linearGradient>
+  </defs>
+  <path d="M 50 8 C 73 8 92 27 92 50 C 92 65 84 78 72 85 C 80 77 82 63 80 52 C 78 35 63 20 45 20 C 37 20 28 23 22 28 C 30 16 39 8 50 8 Z" fill="url(#navy)"/>
+  <path d="M 22 28 C 13 36 8 47 8 60 C 8 78 22 92 40 92 C 55 92 68 83 74 70 C 65 77 53 79 42 77 C 28 74 19 62 20 48 C 20 41 21 34 22 28 Z" fill="url(#blue)"/>
+  <path d="M 45 20 C 62 20 74 34 72 50 C 70 63 59 73 45 74 C 34 75 25 68 25 57 C 25 48 32 41 40 40 C 50 39 58 45 57 53 C 56 59 50 63 45 63 C 51 63 54 57 54 52 C 54 47 48 44 42 45 C 36 46 32 51 32 57 C 32 64 39 69 47 68 C 57 67 65 59 66 49 C 68 36 57 26 44 26 C 36 26 30 29 25 33 C 31 25 37 20 45 20 Z" fill="url(#teal)"/>
+  <path d="M 74 70 C 68 83 55 92 40 92 C 48 92 58 87 64 80 C 70 73 72 65 72 56 C 72 62 73 66 74 70 Z" fill="url(#cyan)"/>
+</svg>

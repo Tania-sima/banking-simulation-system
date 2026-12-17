@@ -145,6 +145,70 @@ const reminderRequestIdRef = useRef(0);
   // Notifications
   const [notifications, setNotifications] = useState([]);
 
+  // Notification Sound
+const [notificationSound, setNotificationSound] = useState(
+  () => getSavedData('unitypay_notification_sound', true)
+);
+
+const notificationAudioRef = useRef(null);
+
+useEffect(() => {
+  localStorage.setItem(
+    'unitypay_notification_sound',
+    JSON.stringify(notificationSound)
+  );
+}, [notificationSound]);
+
+
+
+const unlockNotificationSound = () => {
+  if (!notificationAudioRef.current) {
+    notificationAudioRef.current = new Audio(
+      '/sounds/notification-sound.wav'
+    );
+  }
+
+  const audio = notificationAudioRef.current;
+
+  audio.muted = true;
+
+  audio.play()
+    .then(() => {
+      audio.pause();
+      audio.currentTime = 0;
+      audio.muted = false;
+    })
+    .catch((error) => {
+      audio.muted = false;
+      console.warn('Audio unlock failed:', error);
+    });
+};
+
+const playNotificationSound = () => {
+  if (!notificationSound) return;
+
+  try {
+    if (!notificationAudioRef.current) {
+      notificationAudioRef.current = new Audio(
+        '/sounds/notification-sound.wav'
+      );
+
+      notificationAudioRef.current.volume = 0.8;
+    }
+
+    const audio = notificationAudioRef.current;
+
+    audio.currentTime = 0;
+
+    audio.play().catch((error) => {
+      console.warn('Notification sound could not play:', error);
+    });
+
+  } catch (error) {
+    console.error('Notification Sound Error:', error);
+  }
+};
+
   const [beneficiaries, setBeneficiaries] = useState([]);
   const [beneficiaryLoading, setBeneficiaryLoading] = useState(false);
 
@@ -613,6 +677,7 @@ useEffect(() => {
     };
 
     setNotifications((prev) => [newNotice, ...prev]);
+    playNotificationSound();
 
   } catch (error) {
     console.error(
@@ -1673,12 +1738,14 @@ const updateReminder = async (
 // Delete a Reminder
 const deleteReminder = async (reminderId) => {
   try {
-    const confirmed = await showConfirm(
-      'Delete Reminder?',
-      'Are you sure you want to delete this financial reminder?'
-    );
+    const confirmation = await showConfirm(
+  'Delete Reminder?',
+  'Are you sure you want to delete this financial reminder?'
+);
 
-    if (!confirmed) return false;
+if (!confirmation?.isConfirmed) {
+  return false;
+}
 
     const firebaseUser = auth.currentUser;
 
@@ -2017,6 +2084,9 @@ const handleSelectBeneficiary = (acc) => {
     deleteReminder,
     notifications,
     setNotifications,
+    notificationSound,
+    setNotificationSound,
+    unlockNotificationSound,
     unreadCount,
     markAllNotificationsRead,
     clearNotifications,
