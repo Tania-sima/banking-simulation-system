@@ -17,7 +17,7 @@ export default function QuickActions({ onOpenModal }) {
           <button
             key={act.id}
             onClick={() => onOpenModal(act.id)}
-            className={`p-4 rounded-2xl border border-slate-100 ${act.hover} bg-slate-50/50 hover:bg-white text-left transition shadow-xs group cursor-pointer`}
+            className={`p-4 rounded-2xl border border-slate-100 ${act.hover} bg-white hover:bg-slate-50 text-left transition shadow-xs group cursor-pointer`}
           >
             <Icon className={`w-5 h-5 ${act.color} mb-2 group-hover:scale-110 transition`} />
             <p className="text-sm font-bold text-slate-900">{act.label}</p>
