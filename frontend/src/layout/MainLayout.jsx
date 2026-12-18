@@ -248,7 +248,7 @@ const MainLayout = () => {
         />
 
         {/* Main Dashboard Content */}
-        <main className="flex-1 min-w-0 p-4 lg:p-7 flex flex-col bg-white overflow-hidden">
+        <main className="flex-1 min-w-0 p-4 lg:p-7 flex flex-col bg-[#F5F8FC] overflow-hidden">
           <Outlet />
         </main>
 
